@@ -1,0 +1,17 @@
+# Keep LF everywhere: shell scripts, Solidity and SQL run inside Linux containers and WSL.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.woff2 binary
+*.pdf binary
+
+# Generated files: collapse in diffs
+pnpm-lock.yaml linguist-generated=true
+services/wasit/uv.lock linguist-generated=true
+packages/db/src/generated/** linguist-generated=true
+packages/shared/src/abi/** linguist-generated=true
