@@ -1,0 +1,48 @@
+# Rekberin contracts. See docs/03-DESAIN-KONTRAK.md.
+# Profiles: `default` for local work, `ci` for the full fuzz and invariant campaign
+# (FOUNDRY_PROFILE=ci forge test).
+
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+cache_path = "cache"
+libs = ["lib"]
+solc_version = "0.8.39"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+# Deploy.s.sol writes deployments/{chainId}.json; tests read and regenerate the EIP-712 fixture.
+fs_permissions = [
+  { access = "read-write", path = "./deployments" },
+  { access = "read-write", path = "./test/fixtures" },
+]
+
+[profile.default.fuzz]
+runs = 256
+
+[profile.default.invariant]
+runs = 256
+depth = 50
+fail_on_revert = false
+
+[profile.ci.fuzz]
+runs = 1000
+
+[profile.ci.invariant]
+runs = 10000
+depth = 50
+fail_on_revert = false
+
+[fmt]
+# The interface and the types library are verbatim copies of docs/03-DESAIN-KONTRAK.md and must
+# stay byte-identical to the spec, so the formatter leaves them alone.
+ignore = ["src/interfaces/IRekberinEscrow.sol", "src/libraries/RekberinTypes.sol"]
+line_length = 120
+tab_width = 4
+bracket_spacing = false
+int_types = "long"
+quote_style = "double"
+number_underscore = "preserve"
+sort_imports = true
