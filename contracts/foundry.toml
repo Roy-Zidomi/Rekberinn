@@ -19,6 +19,11 @@ fs_permissions = [
   { access = "read-write", path = "./test/fixtures" },
 ]
 
+[lint]
+# The escrow is a time-window state machine, so comparing block.timestamp is its job. Every
+# window is at least 60 seconds, far above what a validator or sequencer can shift a timestamp.
+exclude_lints = ["block-timestamp"]
+
 [profile.default.fuzz]
 runs = 256
 
