@@ -1,0 +1,40 @@
+{
+  "name": "rekberin",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Smart-contract escrow (rekber) with an AI arbiter for disputes. Testnet only.",
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "pnpm run format:check && turbo run lint typecheck test && pnpm run contracts:check && pnpm run wasit:check",
+    "contracts:build": "forge build --root contracts",
+    "contracts:test": "forge test --root contracts",
+    "contracts:check": "forge fmt --root contracts --check && forge test --root contracts",
+    "wasit:test": "uv run --directory services/wasit pytest",
+    "wasit:check": "uv run --directory services/wasit ruff check . && uv run --directory services/wasit ruff format --check . && uv run --directory services/wasit mypy && uv run --directory services/wasit pytest",
+    "db:migrate": "dbmate --no-dump-schema --migrations-dir db/migrations up",
+    "db:rollback": "dbmate --no-dump-schema --migrations-dir db/migrations down",
+    "db:codegen": "pnpm --filter @rekberin/db run codegen"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "dbmate": "^2.39.0",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.0",
+    "turbo": "^2.11.14",
+    "typescript": "catalog:",
+    "typescript-eslint": "^8.75.0"
+  }
+}

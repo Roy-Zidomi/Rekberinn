@@ -1,0 +1,21 @@
+# Formatted by their own tools (forge fmt, ruff) or kept verbatim from the spec
+contracts/
+services/
+db/
+docs/
+rekberin-docs/
+CLAUDE.md
+AGENTS.md
+**/AGENTS.md
+
+# Generated
+pnpm-lock.yaml
+packages/db/src/generated/
+packages/shared/src/abi/
+**/dist/
+**/.next/
+**/.turbo/
+**/coverage/
+**/next-env.d.ts
+**/playwright-report/
+**/test-results/
