@@ -8,7 +8,7 @@ Cara memperbarui: di akhir setiap fase, centang butir yang selesai, isi status d
 | --- | --- | --- |
 | Fase 0 — Fondasi monorepo | Selesai | 2026-12-17 |
 | Fase 1 — Smart contract | Selesai | 2026-12-17 |
-| Fase 2 — Database + API inti | Belum mulai | - |
+| Fase 2 — Database + API inti | Selesai | 2026-12-17 |
 | Fase 3 — Worker inti | Belum mulai | - |
 | Fase 4 — Web | Belum mulai | - |
 | Fase 5 — Oracle + keeper | Belum mulai | - |
@@ -69,17 +69,23 @@ Hasil: auth SIWE, draft transaksi, `Offer` bertanda tangan, tautan. Gate: tidak 
 
 ### Pekerjaan
 
-- [ ] Env tervalidasi zod, modul health, OpenAPI di `/docs`, log pino JSON, format error yang konsisten
-- [ ] Auth SIWE: `GET /auth/nonce`, `POST /auth/verify` (nonce sekali pakai di `auth_nonces`), sesi cookie `httpOnly` (token disimpan sebagai hash di `sessions`), `POST /auth/logout`, CSRF untuk request yang mengubah data
-- [ ] Deals: `POST /deals` (draft tervalidasi, `dealRef`, `public_code`, terms kanonik, `termsHash`, `onchain_deal_id`), `POST /deals/:id/media`, `GET /deals/:id/offer`, `POST /deals/:id/offer-signature`, `GET /d/:code`, `GET /me/deals`, dan job keeper untuk offer kedaluwarsa
-- [ ] Enkripsi aplikasi (AES-256-GCM) dan HMAC di `packages/shared/src/crypto.ts`, lengkap dengan test
-- [ ] Guard otorisasi per transaksi (pembeli, penjual, panelis, admin) dan `audit_logs` untuk aksi sensitif
+- [x] Env tervalidasi zod, modul health, OpenAPI di `/docs`, log pino JSON, format error yang konsisten
+- [x] Auth SIWE: `GET /auth/nonce`, `POST /auth/verify` (nonce sekali pakai di `auth_nonces`), sesi cookie `httpOnly` (token disimpan sebagai hash di `sessions`), `POST /auth/logout`, CSRF untuk request yang mengubah data
+- [x] Deals: `POST /deals` (draft tervalidasi, `dealRef`, `public_code`, terms kanonik, `termsHash`, `onchain_deal_id`), `POST /deals/:id/media`, `GET /deals/:id/offer`, `POST /deals/:id/offer-signature`, `GET /d/:code`, `GET /me/deals`, dan job keeper untuk offer kedaluwarsa
+- [x] Enkripsi aplikasi (AES-256-GCM) dan HMAC di `packages/shared/src/crypto.ts`, lengkap dengan test
+- [x] Guard otorisasi per transaksi (pembeli, penjual, panelis, admin) dan `audit_logs` untuk aksi sensitif
 
 ### Selesai bila
 
-- [ ] Unit test (validasi, JCS + keccak256, crypto) dan integration test terhadap Postgres dari Docker lolos
-- [ ] Test otomatis: login SIWE dengan akun Anvil → buat draft → tanda tangani offer → `GET /d/:code` mengembalikan data yang benar
-- [ ] `pnpm check` hijau
+- [x] Unit test (validasi, JCS + keccak256, crypto) dan integration test terhadap Postgres dari Docker lolos
+- [x] Test otomatis: login SIWE dengan akun Anvil → buat draft → tanda tangani offer → `GET /d/:code` mengembalikan data yang benar
+- [x] `pnpm check` hijau
+
+### Catatan
+
+- Job `offer.expire` diantrekan bersama tanda tangan offer (`run_at` = `offer_expires_at` + 1 detik) dan handler-nya ada di `apps/worker/src/jobs/offer-expire.ts`; job runner Fase 3 yang menjalankannya.
+- Tanda tangan SIWE dan `Offer` diverifikasi untuk EOA saja; smart account (ERC-1271) menyusul di Fase 8 bersama US-16.
+- Untuk Fase 3: proyeksi `DealFunded` harus tetap berlaku untuk transaksi yang sudah `expired`, karena pembayaran yang ditambang tepat di batas waktu bisa terindeks setelah job kedaluwarsa berjalan.
 
 ## Fase 3 — Worker inti (minggu 6–7)
 
