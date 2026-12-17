@@ -19,11 +19,11 @@ Bila kode dan dokumen bertentangan, berhenti dan tanyakan. Bila keputusan desain
 
 Dibuat di Fase 0. Perbarui bagian ini setiap kali script berubah.
 
-- Layanan lokal: `docker compose -f infra/docker-compose.yml up -d`
-- Migrasi: `pnpm db:migrate` (dbmate) · tipe DB: `pnpm db:codegen`
-- Semua cek: `pnpm check` (lint, typecheck, test TypeScript, `forge test`, `pytest`)
-- Kontrak: `cd contracts && forge build && forge test` · invariant penuh: `FOUNDRY_PROFILE=ci forge test`
-- Wasit: `cd services/wasit && uv run pytest` · evaluasi: `uv run wasit-eval`
+- Layanan lokal: `docker compose --env-file .env -f infra/docker-compose.yml up -d --wait` (tanpa `--env-file`, Compose tidak membaca `.env` di root, jadi override port diabaikan)
+- Migrasi: `pnpm db:migrate` (dbmate, membaca `DATABASE_URL` dari `.env`) · rollback: `pnpm db:rollback` · tipe DB: `pnpm db:codegen` (hasilnya di `packages/db/src/generated/` dan di-commit)
+- Semua cek: `pnpm check` (Prettier, lint, typecheck, test TypeScript, `forge fmt --check` + `forge test`, ruff + mypy + pytest)
+- Kontrak: `pnpm contracts:build` · `pnpm contracts:test` (atau `cd contracts && forge build && forge test`) · invariant penuh: `FOUNDRY_PROFILE=ci forge test`
+- Wasit: `pnpm wasit:check` (atau `cd services/wasit && uv run pytest`) · evaluasi: `uv run wasit-eval`
 - Pengembangan: `pnpm dev`
 
 ## Aturan yang tidak boleh dilanggar

@@ -1,0 +1,206 @@
+# Progres Rekberin
+
+Status pengerjaan Fase 0 sampai Fase 8. Judul, minggu, hasil, dan gate mengikuti roadmap di [01-PRD.md](01-PRD.md#roadmap-16-minggu). Butir "Pekerjaan" dan "Selesai bila" diringkas dari prompt tiap fase di [05-PROMPT-CLAUDE-CODE.md](05-PROMPT-CLAUDE-CODE.md), dengan urutan yang sama; prompt itulah yang mengikat bila ringkasan di sini kurang rinci.
+
+Cara memperbarui: di akhir setiap fase, centang butir yang selesai, isi status dan tanggal di tabel, lalu commit bersama pekerjaan fase itu. Sebuah fase selesai bila semua butir "Selesai bila" lulus, dan fase berikutnya baru dimulai setelah gate lulus. Status yang dipakai: Belum mulai, Berjalan, Selesai.
+
+| Fase | Status | Tanggal selesai |
+| --- | --- | --- |
+| Fase 0 — Fondasi monorepo | Selesai | 2026-12-17 |
+| Fase 1 — Smart contract | Belum mulai | - |
+| Fase 2 — Database + API inti | Belum mulai | - |
+| Fase 3 — Worker inti | Belum mulai | - |
+| Fase 4 — Web | Belum mulai | - |
+| Fase 5 — Oracle + keeper | Belum mulai | - |
+| Fase 6 — Sengketa + Wasit | Belum mulai | - |
+| Fase 7 — Kualitas | Belum mulai | - |
+| Fase 8 — Rilis | Belum mulai | - |
+
+## Fase 0 — Fondasi monorepo (minggu 1)
+
+Hasil: monorepo, Docker Compose, migrasi, CI kerangka. Gate: tidak ada. Commit: `chore: bootstrap monorepo (phase 0)`, tag `fase-0`.
+
+### Pekerjaan
+
+- [x] pnpm workspace + Turborepo: `apps/web` (Next.js App Router), `apps/api` (NestJS), `apps/worker` (Node.js TypeScript), `packages/shared`, `packages/db`; TypeScript strict, ESLint, Prettier, Vitest
+- [x] `contracts/`: proyek Foundry + OpenZeppelin Contracts 5; `IRekberinEscrow.sol` dan `RekberinTypes.sol` disalin apa adanya dari 03-DESAIN-KONTRAK.md; profil `default` (fuzz 256 run) dan `ci` (fuzz 1.000 run, invariant 10.000 run)
+- [x] `db/migrations/20261214000001_init.sql` disalin apa adanya dari 04-SKEMA-DATABASE.md; `packages/db` berisi klien Kysely dan tipe dari kysely-codegen
+- [x] `services/wasit/`: proyek Python dengan uv (FastAPI, pydantic v2, psycopg 3, ruff, mypy, pytest), endpoint `/health`, dan satu smoke test
+- [x] `infra/docker-compose.yml`: Postgres 16 + pgvector, MinIO (bucket `rekberin-media` dan `rekberin-evidence` dibuat otomatis), Anvil, Mailpit, `grafana/otel-lgtm`; semua dengan healthcheck
+- [x] `.env.example` berisi semua variabel lingkungan dari 02-ARSITEKTUR.md tanpa nilai rahasia; `.gitignore` mencakup `.env`
+- [x] Script root `pnpm dev`, `pnpm check`, `pnpm db:migrate`, `pnpm db:codegen`; bagian "Perintah" di `CLAUDE.md` diperbarui bila nama script berbeda
+- [x] `.github/workflows/ci.yml` dengan job contracts, typescript, dan python yang sudah berjalan
+- [x] `docs/adr/` 001 sampai 010, `docs/PROGRESS.md`, dan `README.md` singkat (pitch, cara menjalankan, tautan ke `docs/`)
+
+### Selesai bila
+
+- [x] `docker compose up -d` → semua service healthy
+- [x] `pnpm db:migrate` lolos dan `pnpm db:codegen` menghasilkan tipe
+- [x] `forge build` lolos
+- [x] `pnpm check` hijau
+
+## Fase 1 — Smart contract (minggu 1–4)
+
+Hasil: `RekberinEscrow`, `MockIDR`, unit/fuzz/invariant test, skrip deploy. Commit: `feat(contracts): escrow state machine (phase 1)`, tag `fase-1`.
+
+### Pekerjaan
+
+- [ ] `contracts/src/MockIDR.sol`: ERC20 + ERC20Permit, nama "Mock Rupiah", simbol mIDR, 2 desimal, `faucet()` maksimal 10.000.000 mIDR (1.000.000.000 unit) per alamat per 24 jam
+- [ ] `contracts/src/RekberinEscrow.sol` `is IRekberinEscrow`: setiap fungsi persis sesuai tabel transisi, aturan implementasi, dan NatSpec interface; memakai `RekberinTypes` dan OpenZeppelin (AccessControl, Pausable, EIP712, ReentrancyGuard, SafeERC20, SignatureChecker, ECDSA)
+- [ ] Test: unit per fungsi (jalur sukses, setiap custom error, event), fuzz (`split`, batas waktu tepat di tepi, deadline tanda tangan), invariant INV-1 sampai INV-7 dengan handler multi-aktor, dan fixture `contracts/test/fixtures/eip712.json`
+- [ ] `script/Deploy.s.sol`: deploy `MockIDR` + `RekberinEscrow`, grant role dari env, `setTokenAllowed(mIDR, true)`, tulis `contracts/deployments/{chainId}.json`; dijalankan ke Anvil
+- [ ] Ekspor ABI ke `packages/shared/src/abi/`; `packages/shared/src/eip712.ts` (tipe + domain) dengan test Vitest yang mencocokkan digest dengan fixture
+
+### Selesai bila
+
+- [ ] `forge fmt --check` dan `forge build` lolos
+- [ ] `forge test` lolos, dan `FOUNDRY_PROFILE=ci forge test` lolos (invariant 10.000 run)
+- [ ] `forge coverage`: baris `RekberinEscrow` ≥ 95%
+- [ ] `slither .` tanpa temuan high atau medium; setiap false positive dijelaskan di ADR
+- [ ] Deploy ke Anvil berhasil dan file deployments terbentuk
+
+### Gate G1
+
+- [ ] Invariant ≥ 10.000 run dan Slither lulus
+
+## Fase 2 — Database + API inti (minggu 5–6)
+
+Hasil: auth SIWE, draft transaksi, `Offer` bertanda tangan, tautan. Gate: tidak ada. Commit: `feat(api): auth and deal offers (phase 2)`, tag `fase-2`.
+
+### Pekerjaan
+
+- [ ] Env tervalidasi zod, modul health, OpenAPI di `/docs`, log pino JSON, format error yang konsisten
+- [ ] Auth SIWE: `GET /auth/nonce`, `POST /auth/verify` (nonce sekali pakai di `auth_nonces`), sesi cookie `httpOnly` (token disimpan sebagai hash di `sessions`), `POST /auth/logout`, CSRF untuk request yang mengubah data
+- [ ] Deals: `POST /deals` (draft tervalidasi, `dealRef`, `public_code`, terms kanonik, `termsHash`, `onchain_deal_id`), `POST /deals/:id/media`, `GET /deals/:id/offer`, `POST /deals/:id/offer-signature`, `GET /d/:code`, `GET /me/deals`, dan job keeper untuk offer kedaluwarsa
+- [ ] Enkripsi aplikasi (AES-256-GCM) dan HMAC di `packages/shared/src/crypto.ts`, lengkap dengan test
+- [ ] Guard otorisasi per transaksi (pembeli, penjual, panelis, admin) dan `audit_logs` untuk aksi sensitif
+
+### Selesai bila
+
+- [ ] Unit test (validasi, JCS + keccak256, crypto) dan integration test terhadap Postgres dari Docker lolos
+- [ ] Test otomatis: login SIWE dengan akun Anvil → buat draft → tanda tangani offer → `GET /d/:code` mengembalikan data yang benar
+- [ ] `pnpm check` hijau
+
+## Fase 3 — Worker inti (minggu 6–7)
+
+Hasil: antrean job, indexer tahan reorg, relayer, keeper dasar. Gate: tidak ada. Commit: `feat(worker): jobs, indexer, relayer, keeper (phase 3)`, tag `fase-3`.
+
+### Pekerjaan
+
+- [ ] Job runner generik: dequeue `SKIP LOCKED`, concurrency per queue, backoff, status `dead`, reclaim job macet, idempotency key, propagasi `traceparent`; fungsi enqueue di `packages/db` agar dipakai juga oleh API
+- [ ] Indexer: `getLogs` per rentang ≤ 2.000 blok sampai `latest − CONFIRMATIONS`, `chain_events` idempoten, deteksi reorg lewat hash blok di `chain_cursors`, rollback (`removed = true`) lalu proyeksi ulang, dan job turunan
+- [ ] Relayer: proses `chain_txs` (simulasi `eth_call`, nonce berurutan, kirim, tunggu receipt, bump gas, status `confirmed`/`reverted`/`failed`)
+- [ ] Keeper: job `keeper.scan` tiap menit untuk `finalizeAfterInspection`, `finalizeRuling`, dan `forceSplit` lewat `chain_txs` dengan `idempotency_key`, plus notifikasi saat jendela kirim lewat
+- [ ] Notifier: `notifications` in-app dan email lewat SMTP (Mailpit di lokal), template Bahasa Indonesia
+
+### Selesai bila
+
+- [ ] `fund` lewat skrip viem → status `deals` menjadi `funded` dalam ≤ 30 detik
+- [ ] Event yang sama diproses dua kali → hasil tetap sama
+- [ ] Reorg disimulasikan (snapshot/revert Anvil lalu blok berbeda) → event lama ditandai `removed` dan proyeksi benar
+- [ ] `finalizeAfterInspection` terkirim otomatis setelah waktu dimajukan (`evm_increaseTime`)
+- [ ] `pnpm check` hijau
+
+## Fase 4 — Web (minggu 7–8)
+
+Hasil: buat tautan, bayar, kirim, konfirmasi, tarik saldo. Commit: `feat(web): deal happy path (phase 4)`, tag `fase-4`.
+
+### Pekerjaan
+
+- [ ] Login SIWE; konfigurasi chain Anvil dan Base Sepolia; tombol faucet mIDR di mode demo
+- [ ] Penjual: form buat tautan (foto, harga dalam rupiah, kategori, jendela waktu), tanda tangan `Offer`, halaman bagikan tautan
+- [ ] Pembeli: halaman `/d/[code]` dengan ringkasan terms, tempat skor risiko, `approve` + `fund`, dan status langkah demi langkah
+- [ ] Penjual: input kurir + resi → API → tx `markShipped`
+- [ ] Pembeli: tombol "Barang sesuai" (`release`) dan "Batalkan" (`cancelUnshipped`) setelah jendela kirim lewat; penjual: `refund` sukarela
+- [ ] Dashboard "Transaksi saya" dan halaman saldo dengan `withdraw`
+- [ ] Format rupiah konsisten (Rp6.500.000); konversi unit mIDR hanya lewat satu util
+
+### Selesai bila
+
+- [ ] Playwright e2e dengan wallet uji (wagmi mock connector + akun Anvil) lolos dalam mode demo: buat tautan → bayar → kirim → release → withdraw
+- [ ] `pnpm check` hijau
+
+### Gate G2
+
+- [ ] Happy path end-to-end di lokal
+
+## Fase 5 — Oracle + keeper (minggu 9–10)
+
+Hasil: adapter kurir (mock + nyata), attestation, cair otomatis. Gate: tidak ada. Commit: `feat(oracle): courier tracking and attestations (phase 5)`, tag `fase-5`.
+
+### Pekerjaan
+
+- [ ] Interface `CourierProvider` (`track(kurir, resi)` → status ternormalisasi + riwayat); `MockCourierProvider` dengan awalan `DEMO-OK`, `DEMO-LOST`, `DEMO-INVALID`; kerangka adapter penyedia nyata di balik `COURIER_PROVIDER`, dengan rate limit dan retry
+- [ ] Job `oracle.track`: jadwal ulang (30 menit di produksi, 15 detik di demo), simpan `shipment_events`, tanda tangani `DeliveryAttestation` dengan `ORACLE_PRIVATE_KEY` (viem `signTypedData`, tipe dari `packages/shared`), lalu buat `chain_txs`
+- [ ] Validasi resi: resi yang dibuat sebelum transaksi didanai atau kota tujuan yang tidak cocok → status `Invalid`
+- [ ] UI: timeline pelacakan di halaman transaksi, notifikasi "paket sampai" dan "dana cair"
+
+### Selesai bila
+
+- [ ] `DEMO-OK` → `Delivered` → keeper mencairkan dana setelah jendela inspeksi
+- [ ] `DEMO-INVALID` → sengketa terbuka otomatis dengan alasan `invalid_shipment`
+- [ ] `DEMO-LOST` → setelah jendela pengiriman, pembeli bisa membuka sengketa
+- [ ] Tanda tangan oracle cocok dengan fixture lintas bahasa
+
+## Fase 6 — Sengketa + Wasit (minggu 10–12)
+
+Hasil: bukti, agent Wasit, banding, panel. Commit: `feat(wasit): AI dispute resolution and appeals (phase 6)`, tag `fase-6`.
+
+### Pekerjaan
+
+- [ ] API + web: form sengketa (alasan dan deskripsi → `reasonHash` JCS), tx `openDispute`, unggah bukti (presigned, whitelist MIME, ≤ 50 MB), tombol "Bukti lengkap", tampilan putusan, `appeal`, dan `escalate`
+- [ ] `docs/kebijakan-sengketa.md`: kebijakan sengketa berbahasa Indonesia dengan pasal bernomor per kategori alasan; `uv run wasit-embed-policy` memotong dan meng-embed kebijakan ke `policy_chunks`
+- [ ] `services/wasit`: job runner Python (`SKIP LOCKED`, perilaku sama dengan versi TypeScript); `evidence.process` (hapus EXIF, SHA-256, hash perseptual, tandai duplikat); graf LangGraph 6 langkah sesuai tabel "Desain Wasit"; putusan JSON → JCS → keccak256 → MinIO dan `rulings` → tanda tangan `Ruling` → `chain_txs`, dengan catatan `wasit_runs`; `WASIT_LLM_MODE=mock` untuk test
+- [ ] Evaluasi: 60 kasus sintetis berlabel di `services/wasit/evals/cases/` (6 kategori × 10, termasuk kasus prompt injection) dan `uv run wasit-eval` yang menulis laporan ke `docs/evals/`
+- [ ] Panel: antrean `PanelReview` untuk panelis, tampilan bukti + putusan Wasit, dan form putusan final → `resolveByPanel` dari wallet panel
+
+### Selesai bila
+
+- [ ] `pytest` lolos (guardrails, skema, JCS, tanda tangan, bukti berisi instruksi ditandai dan dirujuk ke panel)
+- [ ] e2e sengketa dengan LLM mock lolos: bukti → putusan → `finalizeRuling`, dan jalur banding → `resolveByPanel`
+- [ ] `uv run wasit-eval` dengan model asli: akurasi ≥ 80% dan recall rujukan panel 100% (laporan dilampirkan)
+
+### Gate G3
+
+- [ ] Akurasi Wasit ≥ 80% di set evaluasi
+
+## Fase 7 — Kualitas (minggu 13–14)
+
+Hasil: skor risiko, OpenTelemetry, CI penuh, hardening. Gate: tidak ada. Commit: `chore: observability, CI, hardening (phase 7)`, tag `fase-7`.
+
+### Pekerjaan
+
+- [ ] Skor risiko v1 berbasis aturan di `services/wasit` (`/risk/score`), dipanggil API, disimpan di `risk_assessments`, dan tampil sebagai badge + 3 alasan di halaman pembayaran; test per sinyal
+- [ ] OpenTelemetry di web, API, worker, dan Wasit; `traceparent` mengalir lewat `jobs`; dashboard Grafana (antrean, lag indexer, relayer, latensi/biaya/keyakinan Wasit) diprovision dari `infra/`
+- [ ] CI penuh: kontrak (fmt, build, test profil `ci`, coverage, slither), TypeScript (lint, typecheck, test), Python (ruff, mypy, pytest), e2e Playwright dengan Docker Compose
+- [ ] Hardening: rate limit, header keamanan, batas ukuran body, audit dependensi (`pnpm audit`, `pip-audit`), review akses bukti dan `audit_logs`
+- [ ] Jalan damai (US-13) bila waktu cukup: usulan, dua tanda tangan `Settlement`, relayer mengirim `settle`
+
+### Selesai bila
+
+- [ ] Satu trace di Grafana Tempo menyambung dari request "Bayar" di web sampai proyeksi indexer (trace ID dan daftar span ditunjukkan)
+- [ ] Semua job CI hijau di GitHub
+- [ ] Tidak ada temuan high dari audit dependensi
+
+## Fase 8 — Rilis (minggu 15–16)
+
+Hasil: Base Sepolia, login tanpa wallet, demo, video. Commit: `feat: public demo on Base Sepolia (phase 8)`, tag `fase-8`.
+
+### Pekerjaan
+
+- [ ] Deploy kontrak ke Base Sepolia (84532) dengan parameter demo, verifikasi di sepolia.basescan.org, simpan `deployments/84532.json`
+- [ ] Deploy API, worker, dan Wasit sebagai container; web ke Vercel; Postgres terkelola dengan pgvector; storage S3-compatible; langkahnya ditulis di `docs/DEPLOY.md`
+- [ ] Login tanpa wallet (US-16): pilih penyedia embedded wallet + smart account + paymaster yang mendukung Base Sepolia, tulis ADR-011, dan pastikan tanda tangan ERC-1271 lolos di `fund` dan `settle`
+- [ ] Data demo (seed) dan skrip demo 3 menit: buat tautan → bayar → kirim (`DEMO-OK`) → cair; lalu satu sengketa → putusan Wasit
+- [ ] README final: pitch, screenshot atau GIF, diagram, tautan demo, ADR, laporan evaluasi, cara menjalankan lokal
+
+### Selesai bila
+
+- [ ] Demo publik berjalan end-to-end di Base Sepolia
+- [ ] Checklist keamanan akhir (kunci per peran, tidak ada rahasia di repo, role kontrak benar) terdokumentasi di `docs/DEPLOY.md`
+
+### Gate G4
+
+- [ ] Demo publik + video 3 menit
+
+## Catatan
