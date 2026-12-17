@@ -85,15 +85,24 @@ flowchart LR
 
 ## Alur 2: pengiriman sampai dana cair
 
-1. Penjual mengisi kurir dan resi. API mengenkripsi resi, menghitung `trackingHash`, dan mengembalikan data untuk tx `markShipped`.
+1. Penjual mengisi kurir, resi, dan kota tujuan seperti tertulis di label kurir (opsional). API mengenkripsi resi, menyimpan kota di `shipments.destination_city`, menghitung `trackingHash`, dan mengembalikan data untuk tx `markShipped`. Selama tx belum tercatat, kota masih bisa dikoreksi dengan resi yang sama. Pembeli melihat kota itu di halaman transaksi.
 2. Penjual mengirim `markShipped(dealId, trackingHash)`. Kontrak menolak `trackingHash` yang sudah pernah dipakai transaksi lain.
-3. Job `oracle.track` memeriksa API resi lewat adapter `CourierProvider`: tiap 30 menit di produksi, tiap 15 detik di demo.
-4. Saat paket sampai, oracle menandatangani `DeliveryAttestation` berstatus `Delivered`. Resi tidak valid menghasilkan status `Invalid`, yang otomatis membuka sengketa.
-5. Relayer mengirim attestation. Status menjadi `Delivered` dan jendela inspeksi mulai.
-6. Pembeli menekan "Barang sesuai" (`release`), atau keeper memanggil `finalizeAfterInspection` saat jendela habis.
+3. Indexer membuat job `oracle.track` pertama saat `DealShipped`. Job memeriksa API resi lewat adapter `CourierProvider` dan menyimpan riwayat kurir ke `shipment_events`. Selama belum ada putusan, job menjadwalkan pengecekan berikutnya sendiri: tiap 30 menit di produksi, tiap 15 detik di demo.
+4. Saat paket sampai, oracle menandatangani `DeliveryAttestation` berstatus `Delivered`. Resi tidak valid menghasilkan status `Invalid`, yang otomatis membuka sengketa dengan alasan `invalid_shipment`. Attestation masuk `chain_txs` dengan idempotency key `delivery_attestation:<deal id>`, dan `audit_logs` mencatat status, alasan, dan penanda tangan, tanpa resi.
+5. Relayer mengirim attestation. Status menjadi `Delivered`, jendela inspeksi mulai, dan kedua pihak mendapat notifikasi "Paket sudah sampai".
+6. Pembeli menekan "Barang sesuai" (`release`), atau keeper memanggil `finalizeAfterInspection` saat jendela habis. Penjual mendapat notifikasi "Dana cair".
 7. Penjual menarik saldo dengan `withdraw(token)`.
 
-`MockCourierProvider` untuk demo menentukan hasil dari awalan resi: `DEMO-OK-…` sampai setelah 60 detik, `DEMO-LOST-…` tidak pernah sampai, `DEMO-INVALID-…` langsung tidak valid. Adapter penyedia nyata dipilih lewat `COURIER_PROVIDER`.
+**Penilaian resi.** Oracle menilai jawaban kurir dengan aturan berikut, berurutan:
+
+- Kurir menolak resi: `Invalid`. Resi yang belum dikenal kurir dianggap belum ada kabar, bukan `Invalid`, karena kurir sering baru mencatat resi beberapa jam setelah dibuat.
+- Resi dibuat lebih dari 3 jam sebelum transaksi didanai: `Invalid`. Toleransi 3 jam menampung selisih jam; waktu dari kurir yang tidak menyebut zona waktu dibaca sebagai WIB.
+- Kota tujuan dari kurir tidak cocok dengan kota yang diisi penjual: `Invalid`. Pencocokannya longgar: huruf besar-kecil, kata administratif (`kota`, `kabupaten`, `kecamatan`, `provinsi`, …), dan arah (`utara`, `selatan`, `pusat`, …) diabaikan, dan cukup satu nama dari satu sisi termuat di sisi lain. Bila salah satu sisi kosong, kota tidak diperiksa.
+- Kurir mencatat paket diterima: `Delivered`, dengan `observedAt` = waktu kurir mencatatnya. Untuk `Invalid`, `observedAt` = waktu oracle memeriksa.
+
+Tanda tangan oracle berlaku 24 jam (`deadline` = waktu blok terbaru + 24 jam). Bila relayer macet lebih lama, tx gagal dengan `SignatureExpired` dan attestation perlu ditandatangani ulang secara manual. Oracle berhenti melacak bila transaksi tidak lagi `Shipped` di chain, bila `trackingHash` di chain berbeda dengan database, atau setelah 2 × jendela pengiriman sejak dikirim; pembeli sudah bisa membuka sengketa sejak 1 × jendela. Kurir yang tidak bisa dihubungi hanya menunda ke pengecekan berikutnya.
+
+`MockCourierProvider` untuk demo menentukan hasil dari awalan resi: `DEMO-OK-…` sampai 60 detik setelah oracle pertama kali menanyakannya, `DEMO-LOST-…` berhenti di gudang sortir dan tidak pernah sampai, `DEMO-INVALID-…` langsung ditolak kurir. Hitungan 60 detik disimpan di memori worker, jadi mulai lagi bila worker di-restart. Mock tidak melaporkan tanggal resi dibuat atau kota tujuan, karena jam Anvil bisa jauh di depan jam dinding; kedua pemeriksaan itu hanya berlaku untuk penyedia nyata. Adapter penyedia nyata dipilih lewat `COURIER_PROVIDER`. Saat ini tersedia `binderbyte`, masih kerangka yang belum diuji terhadap API langsung, dengan rate limit satu permintaan per 500 ms, tiga percobaan dengan backoff eksponensial yang mematuhi `Retry-After`, dan timeout 10 detik. Tanpa `ORACLE_PRIVATE_KEY`, worker tetap berjalan tetapi tidak melacak resi.
 
 ## Alur 3: sengketa, Wasit, dan banding
 
@@ -113,7 +122,7 @@ flowchart LR
 
 **Keeper.** Job `keeper.scan` tiap menit mengembalikan job yang macet, lalu mencari transaksi yang melewati batas waktu menurut waktu blok terbaru, bukan jam server (`delivered` + inspeksi, `ruled` + banding, `panel_review` + batas panel). Jendela banding dan batas panel adalah snapshot per transaksi di kontrak, jadi dibaca lewat `getDeal`. Keeper membuat `chain_txs` dengan `idempotency_key` per transaksi dan jenis aksi, misalnya `finalize_inspection:<deal id>`. Untuk `funded` yang lewat jendela kirim, keeper hanya mengirim notifikasi, sekali untuk setiap pihak, karena `cancelUnshipped` adalah hak pembeli.
 
-**Notifier.** Job `notify.send` membuat satu notifikasi in-app per job dan, untuk pengguna dengan email terverifikasi, satu email lewat SMTP (Mailpit di lokal). Teksnya berbahasa Indonesia dan disesuaikan dengan peran penerima. Email didekripsi hanya saat dikirim (AAD `users.email:<user id>`), dan error SMTP disimpan tanpa alamat. Email yang gagal mengulang job tanpa menggandakan notifikasi in-app.
+**Notifier.** Job `notify.send` membuat satu notifikasi in-app per job dan, untuk pengguna dengan email terverifikasi, satu email lewat SMTP (Mailpit di lokal). Teksnya berbahasa Indonesia dan disesuaikan dengan peran penerima. Email didekripsi hanya saat dikirim (AAD `users.email:<user id>`), dan error SMTP disimpan tanpa alamat. Email yang gagal mengulang job tanpa menggandakan notifikasi in-app. Web menampilkan notifikasi in-app lewat lonceng di header (`GET /me/notifications`, `POST /me/notifications/read`).
 
 **Antrean job.** Pengambilan job memakai `FOR UPDATE SKIP LOCKED`. Retry memakai backoff eksponensial (5 detik × 2ⁿ, maksimal 1 jam), lalu status `dead` setelah `max_attempts`. Job `running` yang terkunci lebih dari 5 menit dikembalikan ke antrean. Query lengkapnya ada di [04-SKEMA-DATABASE.md](04-SKEMA-DATABASE.md).
 
@@ -226,7 +235,7 @@ WEB_TEST_WALLET=false               # true hanya untuk build e2e: wallet uji den
 # Kunci per peran: akun Anvil di lokal, jangan pernah di-commit
 DEPLOYER_PRIVATE_KEY=
 RELAYER_PRIVATE_KEY=
-ORACLE_PRIVATE_KEY=
+ORACLE_PRIVATE_KEY=                 # kosong: worker tidak melacak resi
 WASIT_PRIVATE_KEY=
 PANEL_PRIVATE_KEY=                  # demo saja; produksi memakai Safe
 
@@ -250,8 +259,8 @@ EMBEDDING_DIM=1024
 INTERNAL_API_TOKEN=                 # Wasit -> API /internal
 
 # Kurir dan email
-COURIER_PROVIDER=mock
-COURIER_API_KEY=
+COURIER_PROVIDER=mock               # mock (resi DEMO-…) atau binderbyte
+COURIER_API_KEY=                    # wajib untuk binderbyte
 SMTP_URL=smtp://localhost:1025      # Mailpit
 SMTP_FROM=                          # default: Rekberin <noreply@rekberin.local>
 

@@ -11,7 +11,7 @@ Cara memperbarui: di akhir setiap fase, centang butir yang selesai, isi status d
 | Fase 2 — Database + API inti | Selesai | 2026-12-17 |
 | Fase 3 — Worker inti | Selesai | 2026-12-17 |
 | Fase 4 — Web | Selesai | 2026-12-17 |
-| Fase 5 — Oracle + keeper | Belum mulai | - |
+| Fase 5 — Oracle + keeper | Selesai | 2026-12-17 |
 | Fase 6 — Sengketa + Wasit | Belum mulai | - |
 | Fase 7 — Kualitas | Belum mulai | - |
 | Fase 8 — Rilis | Belum mulai | - |
@@ -159,17 +159,32 @@ Hasil: adapter kurir (mock + nyata), attestation, cair otomatis. Gate: tidak ada
 
 ### Pekerjaan
 
-- [ ] Interface `CourierProvider` (`track(kurir, resi)` → status ternormalisasi + riwayat); `MockCourierProvider` dengan awalan `DEMO-OK`, `DEMO-LOST`, `DEMO-INVALID`; kerangka adapter penyedia nyata di balik `COURIER_PROVIDER`, dengan rate limit dan retry
-- [ ] Job `oracle.track`: jadwal ulang (30 menit di produksi, 15 detik di demo), simpan `shipment_events`, tanda tangani `DeliveryAttestation` dengan `ORACLE_PRIVATE_KEY` (viem `signTypedData`, tipe dari `packages/shared`), lalu buat `chain_txs`
-- [ ] Validasi resi: resi yang dibuat sebelum transaksi didanai atau kota tujuan yang tidak cocok → status `Invalid`
-- [ ] UI: timeline pelacakan di halaman transaksi, notifikasi "paket sampai" dan "dana cair"
+- [x] Interface `CourierProvider` (`track(kurir, resi)` → status ternormalisasi + riwayat); `MockCourierProvider` dengan awalan `DEMO-OK`, `DEMO-LOST`, `DEMO-INVALID`; kerangka adapter penyedia nyata di balik `COURIER_PROVIDER`, dengan rate limit dan retry
+- [x] Job `oracle.track`: jadwal ulang (30 menit di produksi, 15 detik di demo), simpan `shipment_events`, tanda tangani `DeliveryAttestation` dengan `ORACLE_PRIVATE_KEY` (viem `signTypedData`, tipe dari `packages/shared`), lalu buat `chain_txs`
+- [x] Validasi resi: resi yang dibuat sebelum transaksi didanai atau kota tujuan yang tidak cocok → status `Invalid`
+- [x] UI: timeline pelacakan di halaman transaksi, notifikasi "paket sampai" dan "dana cair"
 
 ### Selesai bila
 
-- [ ] `DEMO-OK` → `Delivered` → keeper mencairkan dana setelah jendela inspeksi
-- [ ] `DEMO-INVALID` → sengketa terbuka otomatis dengan alasan `invalid_shipment`
-- [ ] `DEMO-LOST` → setelah jendela pengiriman, pembeli bisa membuka sengketa
-- [ ] Tanda tangan oracle cocok dengan fixture lintas bahasa
+- [x] `DEMO-OK` → `Delivered` → keeper mencairkan dana setelah jendela inspeksi (integration test worker `src/oracle/oracle.int.test.ts`: attestation terkirim lewat relayer, lalu jam Anvil dimajukan melewati jendela inspeksi dan keeper mengirim `finalizeAfterInspection` sampai `released`; e2e `tracking.spec.ts` mengikuti resi yang sama di browser)
+- [x] `DEMO-INVALID` → sengketa terbuka otomatis dengan alasan `invalid_shipment` (integration test: indexer membuat baris `disputes` tanpa `opened_by_user_id`, `shipments.status = invalid`, status chain `Disputed`)
+- [x] `DEMO-LOST` → setelah jendela pengiriman, pembeli bisa membuka sengketa (integration test: `openDispute` revert `TooEarly` sebelum jendela dan berhasil setelah jam Anvil dimajukan; oracle tidak pernah membuat attestation)
+- [x] Tanda tangan oracle cocok dengan fixture lintas bahasa (`src/oracle/attestation.test.ts` mereproduksi digest dan kedua tanda tangan `DeliveryAttestation` di `contracts/test/fixtures/eip712.json`, yang juga diverifikasi test Foundry)
+
+### Catatan
+
+- Kota tujuan diisi penjual bersama resi (opsional) dan disimpan di `shipments.destination_city`, kolom yang sudah ada, jadi tidak ada migrasi baru. Selama tx `markShipped` belum tercatat, kota bisa dikoreksi dengan resi yang sama; pembeli melihat kota itu di halaman transaksi.
+- Aturan penilaian resi, masa berlaku tanda tangan, dan kapan pelacakan berhenti ada di [02-ARSITEKTUR.md](02-ARSITEKTUR.md#alur-2-pengiriman-sampai-dana-cair). Ringkasnya: resi yang ditolak kurir, dibuat lebih dari 3 jam sebelum didanai (waktu tanpa zona dibaca WIB), atau kotanya tidak cocok (pencocokan longgar) → `Invalid`; resi yang belum dikenal kurir dianggap belum ada kabar. Pelacakan berhenti setelah 2 × jendela pengiriman sejak dikirim, atau bila `trackingHash` di chain berbeda dengan database (dicatat sebagai error).
+- `MockCourierProvider` tidak melaporkan tanggal resi dibuat atau kota tujuan, karena jam Anvil bisa jauh di depan jam dinding. Kedua pemeriksaan itu diuji lewat unit test `verdict.test.ts` dan integration test dengan kurir tiruan. Hitungan 60 detik `DEMO-OK` disimpan di memori worker dan mulai lagi bila worker di-restart.
+- Adapter `binderbyte` masih kerangka: diuji dengan `fetch` tiruan, belum terhadap API langsung. JNE di Binderbyte juga meminta lima digit terakhir nomor HP (`number`), yang belum dikumpulkan Rekberin, jadi resi JNE mungkin tidak bisa dilacak lewat adapter ini. Kunci API dan resi tidak pernah masuk pesan error atau log.
+- Tanda tangan oracle berlaku 24 jam. Bila relayer macet lebih lama, tx attestation gagal dengan `SignatureExpired`; idempotency key `delivery_attestation:<deal id>` mencegah baris kedua, jadi attestation perlu ditandatangani ulang secara manual. Belum ada tanda tangan ulang otomatis.
+- `ORACLE_PRIVATE_KEY` di worker opsional: tanpa kunci itu (atau tanpa `ENCRYPTION_KEY`), worker memberi peringatan dan tidak melacak resi. Worker juga memberi peringatan bila alamat oracle belum punya `ORACLE_ROLE`. `COURIER_PROVIDER=binderbyte` mewajibkan `COURIER_API_KEY`.
+- `DealTimeParams` di `packages/shared` mendapat `trackingInterval` (15 detik di demo, 30 menit di produksi), dipakai oracle dan teks di web.
+- API: tampilan transaksi kini memuat kota tujuan, waktu cek terakhir, dan 100 event kurir terbaru. Di `GET /d/:code` hanya pihak transaksi yang mendapatkannya, karena riwayat kurir bisa menyebut nama penerima; `GET /deals/:id` juga melayani panelis dan admin, dengan catatan audit. Endpoint baru `GET /me/notifications` dan `POST /me/notifications/read` untuk lonceng notifikasi.
+- Web: timeline "Pelacakan paket" di halaman transaksi, field "Kota tujuan (opsional)" di form resi, dan lonceng notifikasi di header (dicek tiap 10 detik). Titik terbaru di timeline mengikuti status chain, jadi langsung hijau begitu attestation tercatat, walau indexer belum menyusul.
+- E2E `tracking.spec.ts` memakai oracle sungguhan di stack e2e: worker mendapat kunci oracle acak yang diberi `ORACLE_ROLE` saat setup, dan kurir mock. Test ini lebih lama dari yang lain karena paket `DEMO-OK` baru sampai 60 detik setelah cek pertama.
+- Job `oracle.track` yang antre sejak Fase 3 sekarang punya handler. Di database pengembangan, job lama untuk transaksi yang bukan lagi `shipped` langsung berhenti saat worker berjalan.
+- Cek akhir: `pnpm check` hijau (unit test shared 70, API 38, worker 132, web 20; Foundry 189; Wasit pytest), `pnpm test:int` hijau (worker 45 test, termasuk 8 test oracle), dan `pnpm test:e2e` hijau (3 test dalam 2,1 menit, `tracking.spec.ts` sekitar 1,3 menit).
 
 ## Fase 6 — Sengketa + Wasit (minggu 10–12)
 

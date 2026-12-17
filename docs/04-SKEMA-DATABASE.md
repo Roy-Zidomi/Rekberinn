@@ -41,7 +41,7 @@ Tabel `chain_cursors`, `chain_events`, `jobs`, `auth_nonces`, dan `audit_logs` b
 | `users`, `user_roles`, `auth_nonces`, `sessions` | Identitas wallet, peran admin/panelis, nonce SIWE, sesi | API |
 | `deals` | Draft, offer, dan terms (API); proyeksi status on-chain (indexer) | API, indexer |
 | `deal_media` | Foto listing; SHA-256-nya masuk ke terms | API |
-| `shipments`, `shipment_events` | Resi terenkripsi, `trackingHash`, riwayat pelacakan | API (buat), worker oracle (status) |
+| `shipments`, `shipment_events` | Resi terenkripsi, `trackingHash`, kota tujuan, riwayat pelacakan | API (buat; kota tujuan selama `registered`), indexer (`status`), worker oracle (jadwal cek, `delivered_at`, `attested_at`, riwayat) |
 | `chain_cursors`, `chain_events` | Posisi indexer dan log event mentah | Indexer |
 | `chain_txs` | Outbox tx keluar | API, worker, Wasit (insert); relayer (status) |
 | `disputes` | Alasan, `reasonHash`, jendela bukti | API (draft), indexer (status on-chain), Wasit (`analyzing`) |
