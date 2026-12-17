@@ -4,6 +4,7 @@ export * from './deal.js';
 export * from './eip712.js';
 export * from './jcs.js';
 export * from './jobs.js';
+export * from './money.js';
 export * from './offer-json.js';
 export * from './schemas.js';
 export * from './terms.js';
