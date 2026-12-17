@@ -3,10 +3,20 @@
  * `parseRupiah` in @rekberin/shared only.
  */
 
-/** `0x1234…abcd`, in lowercase as the API returns addresses. */
+import { getAddress, isAddress } from 'viem';
+
+/**
+ * An address as people see it: EIP-55 checksummed, the way wallets show it (docs/02, Konvensi
+ * data). The API and the database keep addresses in lowercase.
+ */
+export function displayAddress(address: string): string {
+  return isAddress(address, { strict: false }) ? getAddress(address) : address;
+}
+
+/** `0xa0Ee…9720`: the start and the end of the checksummed address. */
 export function shortAddress(address: string): string {
-  const lower = address.toLowerCase();
-  return `${lower.slice(0, 6)}…${lower.slice(-4)}`;
+  const shown = displayAddress(address);
+  return `${shown.slice(0, 6)}…${shown.slice(-4)}`;
 }
 
 /** `0x12ab…ef90` for hashes and ids. */

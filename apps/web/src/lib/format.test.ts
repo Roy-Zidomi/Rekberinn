@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatBps, formatCountdown, formatDuration, formatStamp, shortAddress } from './format';
+import {
+  displayAddress,
+  formatBps,
+  formatCountdown,
+  formatDuration,
+  formatStamp,
+  shortAddress,
+} from './format';
 
 describe('formatDuration', () => {
   it('names windows in at most two units', () => {
@@ -29,8 +36,17 @@ describe('shortAddress', () => {
     expect(shortAddress('0x8f3c2b1a00000000000000000000000000a21d')).toBe('0x8f3c…a21d');
   });
 
-  it('writes a checksummed address in lowercase, as the API does', () => {
-    expect(shortAddress('0xa0Ee7A142d267C1f36714E4a8F75612F20a79720')).toBe('0xa0ee…9720');
+  it('shows a lowercase address from the API checksummed, as wallets do', () => {
+    expect(shortAddress('0xa0ee7a142d267c1f36714e4a8f75612f20a79720')).toBe('0xa0Ee…9720');
+  });
+});
+
+describe('displayAddress', () => {
+  it('checksums a valid address and leaves anything else as typed', () => {
+    expect(displayAddress('0xa0ee7a142d267c1f36714e4a8f75612f20a79720')).toBe(
+      '0xa0Ee7A142d267C1f36714E4a8F75612F20a79720',
+    );
+    expect(displayAddress('0xa0ee7a')).toBe('0xa0ee7a');
   });
 });
 

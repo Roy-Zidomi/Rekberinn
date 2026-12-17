@@ -9,7 +9,7 @@ import { useConnect, useConnection, useConnectors, useDisconnect, useSwitchChain
 import { Button } from '@/components/ui/button';
 import { useDismiss } from '@/components/ui/use-dismiss';
 import { errorMessage } from '@/lib/errors';
-import { shortAddress } from '@/lib/format';
+import { displayAddress, shortAddress } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { targetChain } from '@/lib/wagmi';
 
@@ -163,7 +163,7 @@ export function WalletControl() {
         <div className={PANEL} role="menu" aria-label="Akun">
           <div className="px-2 pb-2 pt-1">
             <p className="text-caption text-ink-mute">Masuk sebagai</p>
-            <p className="break-all font-mono text-caption text-ink">{address.toLowerCase()}</p>
+            <p className="break-all font-mono text-caption text-ink">{displayAddress(address)}</p>
           </div>
           <div className="my-1 h-px bg-line" />
           {[
