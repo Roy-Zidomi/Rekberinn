@@ -10,7 +10,8 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "next typegen && eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/geist-mono": "^5.3.1",
@@ -27,6 +28,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@aws-sdk/client-s3": "^3.1191.0",
     "@playwright/test": "^1.66.0",
     "@rekberin/db": "workspace:*",
     "@tailwindcss/turbopack": "^4.3.5",

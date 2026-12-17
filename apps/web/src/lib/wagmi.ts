@@ -8,6 +8,7 @@ import { anvil, baseSepolia } from 'viem/chains';
 import { createConfig, http } from 'wagmi';
 
 import { config } from './config';
+import { TEST_WALLET_STORAGE_KEY } from './test-wallet';
 
 function withRpc(chain: Chain, rpcUrl: string): Chain {
   return rpcUrl === '' ? chain : { ...chain, rpcUrls: { default: { http: [rpcUrl] } } };
@@ -15,9 +16,6 @@ function withRpc(chain: Chain, rpcUrl: string): Chain {
 
 export const targetChain: Chain =
   config.chainId === anvil.id ? withRpc(anvil, config.rpcUrl) : withRpc(baseSepolia, config.rpcUrl);
-
-/** Where e2e tests put the Anvil account the test wallet signs with. */
-export const TEST_WALLET_STORAGE_KEY = 'rekberin.test-wallet';
 
 /**
  * The account of the test wallet, in builds made with WEB_TEST_WALLET=true. It is one of Anvil's
