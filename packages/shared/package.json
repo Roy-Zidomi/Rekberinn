@@ -27,13 +27,14 @@
     "abi": "node scripts/export-abi.mjs"
   },
   "dependencies": {
-    "viem": "catalog:"
+    "canonicalize": "^5.1.0",
+    "viem": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:",
-    "zod": "catalog:"
+    "vitest": "catalog:"
   }
 }

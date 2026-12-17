@@ -75,9 +75,11 @@ Setelah MVP (P2): chat internal terverifikasi, on-ramp rupiah lewat payment gate
 | Batas waktu panel (`panelTimeout`) | 7 hari | 15 menit | Kontrak |
 | Fee platform | 1% dari bagian penjual, maks. 5% di kode | Sama | Kontrak |
 | Nominal per transaksi | Rp10.000–Rp50.000.000 | Sama | Backend |
+| Masa berlaku offer (tautan) | 7 hari | 1 jam | Kontrak (`expiry`) dan backend |
+| Foto listing | Maksimal 10 foto JPEG, PNG, atau WebP, masing-masing ≤ 10 MB | Sama | Backend |
 | Rujuk ke panel | Keyakinan < 0,70 atau nilai > Rp5.000.000 | Sama | Wasit |
 
-Batas minimum dan maksimum tiap jendela ditetapkan saat deploy (immutable), jadi deployment demo bisa memakai hitungan menit. Fee dan jendela waktu disalin ke data transaksi saat dana disetor, sehingga perubahan konfigurasi tidak memengaruhi transaksi yang sedang berjalan.
+Batas minimum dan maksimum tiap jendela ditetapkan saat deploy (immutable), jadi deployment demo bisa memakai hitungan menit. Penjual boleh memilih sendiri jendela kirim, pengiriman, dan inspeksi dalam batas itu (demo 1 menit sampai 30 hari, produksi 1 jam sampai 30 hari); nilai di tabel adalah bawaannya. Masa berlaku offer dihitung sejak draft dibuat dan menjadi `Offer.expiry`. Fee dan jendela waktu disalin ke data transaksi saat dana disetor, sehingga perubahan konfigurasi tidak memengaruhi transaksi yang sedang berjalan.
 
 ## Kebutuhan non-fungsional
 
