@@ -40,7 +40,7 @@ beforeAll(async () => {
   // Rows left by earlier test files point at their own escrow; this file starts from none.
   await db.deleteFrom('chain_txs').execute();
   const key = await chain.newAccount();
-  const options = { chainId: 31_337, escrowAddress: chain.escrow, confirmations: 1n };
+  const options = { chainId: 31_337, escrowAddress: chain.escrow, confirmations: 1 };
   relayer = new Relayer(db, chain.publicClient, key.account, logger, options);
   impatient = new Relayer(db, chain.publicClient, key.account, logger, {
     ...options,

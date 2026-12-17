@@ -61,7 +61,7 @@ export interface RelayerOptions {
   /** Lowercase. The relayer calls nothing else. */
   escrowAddress: Address;
   /** Blocks on top of a receipt before it counts, as the indexer waits (CONFIRMATIONS). */
-  confirmations: bigint;
+  confirmations: number;
   /** How long a transaction may stay unmined before it is sent again with higher fees. */
   bumpAfterMs?: number;
   /** Percent added to both fee caps of a replacement. Nodes require at least 10. */
@@ -204,7 +204,7 @@ export class Relayer {
     for (const hash of [...hashes].reverse()) {
       const receipt = await this.receiptOf(hash);
       if (receipt === undefined) continue;
-      if (receipt.blockNumber + this.options.confirmations > latest) return;
+      if (receipt.blockNumber + BigInt(this.options.confirmations) > latest) return;
       await this.finish(row, receipt, hashes);
       return;
     }
