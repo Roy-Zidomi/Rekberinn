@@ -20,6 +20,7 @@
     "contracts:build": "forge build --root contracts",
     "contracts:test": "forge test --root contracts",
     "contracts:check": "forge fmt --root contracts --check && forge test --root contracts",
+    "contracts:deploy": "cd contracts && set -a && . ../.env && set +a && forge script script/Deploy.s.sol --rpc-url \"$RPC_URL\" --broadcast",
     "wasit:test": "uv run --directory services/wasit pytest",
     "wasit:check": "uv run --directory services/wasit ruff check . && uv run --directory services/wasit ruff format --check . && uv run --directory services/wasit mypy && uv run --directory services/wasit pytest",
     "db:migrate": "dbmate --no-dump-schema --migrations-dir db/migrations up",
