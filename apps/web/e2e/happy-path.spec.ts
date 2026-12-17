@@ -3,52 +3,15 @@
  * each signing with an unlocked Anvil account through the test wallet.
  */
 import { mockIdrAbi, rekberinEscrowAbi } from '@rekberin/shared';
-import {
-  devices,
-  expect,
-  test,
-  type Browser,
-  type BrowserContextOptions,
-  type Page,
-} from '@playwright/test';
+import { devices, expect, test } from '@playwright/test';
 import { createPublicClient, http } from 'viem';
 import { anvil } from 'viem/chains';
 
-import { TEST_WALLET_STORAGE_KEY } from '../src/lib/test-wallet';
+import { openWallet, signIn, snapshot } from './browser';
 import { samplePhoto } from './photo';
 import { E2E } from './stack';
 
 const TITLE = 'iPhone 13 128GB, baterai 89%';
-
-async function openWallet(
-  browser: Browser,
-  account: string,
-  options: BrowserContextOptions,
-): Promise<Page> {
-  const context = await browser.newContext({ ...options, baseURL: E2E.webOrigin });
-  await context.addInitScript(
-    ({ key, value }) => {
-      window.localStorage.setItem(key, value);
-    },
-    { key: TEST_WALLET_STORAGE_KEY, value: account },
-  );
-  return context.newPage();
-}
-
-/** Signs in through the wallet gate of the page; the test wallet usually connects on its own. */
-async function signIn(page: Page): Promise<void> {
-  const main = page.getByRole('main');
-  const connect = main.getByRole('button', { name: 'Wallet uji (Anvil)' });
-  const signInButton = main.getByRole('button', { name: 'Masuk', exact: true });
-  await expect(connect.or(signInButton)).toBeVisible();
-  if (await connect.isVisible()) await connect.click();
-  await signInButton.click();
-  await expect(main.getByRole('heading', { name: 'Masuk dengan wallet' })).toBeHidden();
-}
-
-async function snapshot(page: Page, name: string): Promise<void> {
-  await page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true });
-}
 
 test('a deal goes from a shared link to a withdrawal', async ({ browser }) => {
   const seller = await openWallet(browser, E2E.seller, { viewport: { width: 1280, height: 900 } });

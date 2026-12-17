@@ -21,6 +21,12 @@ export const E2E = {
   /** Unlocked Anvil accounts #9 and #8, which the test wallets of the two browsers sign as. */
   seller: '0xa0ee7a142d267c1f36714e4a8f75612f20a79720',
   buyer: '0x23618e81e3f5cdf7f54c3d65f7fbc0abf5b21e8f',
+  /**
+   * Anvil accounts #7 and #6 for refunds and cancellations, so that test starts with empty
+   * balances and a faucet that is not on cooldown, whichever test runs first.
+   */
+  refundSeller: '0x14dc79964da2c08b23698b3d3cc7ca32193d9955',
+  refundBuyer: '0x976ea74026e726554db657fa54763abd0c3a0aa9',
 } as const satisfies Record<string, string | number>;
 
 /** Demo parameters of contracts/script/Deploy.s.sol, in seconds and basis points. */
