@@ -17,6 +17,8 @@ catalog:
 # Install scripts are opt-in. These packages ship prebuilt binaries as optional dependencies,
 # so their postinstall steps are not needed.
 allowBuilds:
+  # Usage telemetry pulled in by swagger-ui-dist (@nestjs/swagger); its postinstall only reports.
+  '@scarf/scarf': false
   esbuild: false
   sharp: false
   unrs-resolver: false

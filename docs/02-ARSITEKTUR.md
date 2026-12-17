@@ -198,6 +198,8 @@ Di produksi, admin dan panel dipegang Safe multisig, dan perubahan role melewati
 NODE_ENV=development
 LOG_LEVEL=info
 DEMO_MODE=true                      # jendela waktu dalam menit
+API_PORT=4000                       # port API; web memakai 3000
+WEB_ORIGIN=http://localhost:3000    # asal web: satu-satunya origin CORS dan domain pesan SIWE
 DATABASE_URL=postgres://rekberin:rekberin@localhost:5432/rekberin?sslmode=disable
 S3_ENDPOINT=http://localhost:9000
 S3_ACCESS_KEY=
