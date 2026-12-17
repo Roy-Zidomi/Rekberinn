@@ -16,6 +16,10 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "test:int": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
     "dev": {
       "dependsOn": ["^build"],
       "cache": false,

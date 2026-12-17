@@ -1,2 +1,4 @@
 export { createDb, type CreateDbOptions, type Db } from './client.js';
+export { bytesToHex, hexToBytes, type HexString } from './codec.js';
 export type * from './generated/types.js';
+export { enqueueJob, type EnqueuedJob, type EnqueueJobInput } from './jobs.js';

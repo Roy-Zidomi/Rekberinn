@@ -22,6 +22,7 @@ Dibuat di Fase 0. Perbarui bagian ini setiap kali script berubah.
 - Layanan lokal: `docker compose --env-file .env -f infra/docker-compose.yml up -d --wait` (tanpa `--env-file`, Compose tidak membaca `.env` di root, jadi override port diabaikan)
 - Migrasi: `pnpm db:migrate` (dbmate, membaca `DATABASE_URL` dari `.env`) · rollback: `pnpm db:rollback` · tipe DB: `pnpm db:codegen` (hasilnya di `packages/db/src/generated/` dan di-commit)
 - Semua cek: `pnpm check` (Prettier, lint, typecheck, test TypeScript, `forge fmt --check` + `forge test`, ruff + mypy + pytest)
+- Integration test: `pnpm test:int` (butuh layanan Docker Compose dan `.env`; setiap paket membuat ulang database `rekberin_test_<paket>` dari `db/migrations`, jadi data pengembangan tidak tersentuh)
 - Kontrak: `pnpm contracts:build` · `pnpm contracts:test` (atau `cd contracts && forge build && forge test`) · invariant penuh: `FOUNDRY_PROFILE=ci forge test`
 - ABI kontrak: `pnpm contracts:abi` (build kontrak lalu tulis `packages/shared/src/abi/`; hasilnya di-commit, dan `node packages/shared/scripts/export-abi.mjs --check` gagal bila ABI usang)
 - Deploy kontrak: `pnpm contracts:deploy` (membaca `.env`, menulis `contracts/deployments/{chainId}.json`; salin alamat `escrow` dan `midr` ke `ESCROW_ADDRESS` dan `MIDR_ADDRESS`). Di Anvil yang baru, alamatnya selalu `0xe7f1…0512` (escrow) dan `0x5fbd…0aa3` (mIDR), sama dengan domain fixture EIP-712
