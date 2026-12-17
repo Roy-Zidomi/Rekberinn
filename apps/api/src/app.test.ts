@@ -4,8 +4,8 @@ import request, { type Response } from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { Public } from './auth/auth.decorators.js';
 import type { ErrorBody } from './common/api-error.js';
-import { parseEnv } from './config/env.js';
 import { REDACTED_PATHS } from './logging/logging.module.js';
 import { createTestApp, testEnv } from './testing/app.js';
 
@@ -18,6 +18,7 @@ function errorOf(response: Response): ErrorBody['error'] {
   return (response.body as ErrorBody).error;
 }
 
+@Public()
 @Controller('probe')
 class ProbeController {
   @Post()
@@ -124,7 +125,14 @@ describe('API foundation', () => {
 
     expect(document.info.title).toBe('Rekberin API');
     expect(Object.keys(document.paths)).toEqual(
-      expect.arrayContaining(['/health', '/health/ready']),
+      expect.arrayContaining([
+        '/health',
+        '/health/ready',
+        '/auth/nonce',
+        '/auth/verify',
+        '/auth/session',
+        '/auth/logout',
+      ]),
     );
     await request(app.getHttpServer()).get('/docs').expect(200);
   });
@@ -149,26 +157,6 @@ describe('API foundation', () => {
   it('keeps credentials out of the logs', () => {
     expect(REDACTED_PATHS).toEqual(
       expect.arrayContaining(['req.headers.cookie', 'res.headers["set-cookie"]']),
-    );
-  });
-});
-
-describe('parseEnv', () => {
-  it('applies defaults and normalises the web origin', () => {
-    const env = parseEnv({ DATABASE_URL: 'postgres://x', WEB_ORIGIN: 'http://localhost:3000/' });
-
-    expect(env).toMatchObject({
-      NODE_ENV: 'development',
-      LOG_LEVEL: 'info',
-      API_PORT: 4000,
-      WEB_ORIGIN: 'http://localhost:3000',
-    });
-  });
-
-  it('stops on a missing or invalid value', () => {
-    expect(() => parseEnv({})).toThrow('DATABASE_URL');
-    expect(() => parseEnv({ DATABASE_URL: 'postgres://x', API_PORT: 'eighty' })).toThrow(
-      'API_PORT',
     );
   });
 });

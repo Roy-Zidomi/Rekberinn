@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 
+import { AuthModule } from './auth/auth.module.js';
 import { ApiExceptionFilter } from './common/exception.filter.js';
 import { createValidationPipe } from './common/validation.js';
 import { EnvModule } from './config/env.module.js';
@@ -9,7 +10,7 @@ import { HealthController } from './health/health.controller.js';
 import { LoggingModule } from './logging/logging.module.js';
 
 @Module({
-  imports: [EnvModule, DbModule, LoggingModule],
+  imports: [EnvModule, DbModule, LoggingModule, AuthModule],
   controllers: [HealthController],
   providers: [
     { provide: APP_PIPE, useFactory: createValidationPipe },

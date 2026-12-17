@@ -1,6 +1,7 @@
 import { Controller, Get, HttpStatus, Inject } from '@nestjs/common';
 import { sql, type Db } from '@rekberin/db';
 
+import { Public } from '../auth/auth.decorators.js';
 import { ApiError } from '../common/api-error.js';
 import { DB } from '../db/db.module.js';
 
@@ -14,6 +15,7 @@ export interface ReadinessResponse {
   checks: { database: 'ok' };
 }
 
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(@Inject(DB) private readonly db: Db) {}

@@ -169,7 +169,7 @@ Di produksi, admin dan panel dipegang Safe multisig, dan perubahan role melewati
 
 ## Keamanan off-chain
 
-- Auth: SIWE (EIP-4361) dengan nonce sekali pakai, cookie sesi `httpOnly` + `SameSite=Lax`, dan token CSRF untuk request yang mengubah data.
+- Auth: SIWE (EIP-4361) dengan nonce sekali pakai yang berlaku 10 menit dan terikat ke satu wallet, cookie sesi `httpOnly` + `SameSite=Lax` yang berlaku 7 hari, dan token CSRF untuk request yang mengubah data. Token CSRF diturunkan dari ID sesi (HMAC dengan `SESSION_SECRET`) dan dikirim web di header `x-csrf-token`; request yang mengubah data dari origin selain `WEB_ORIGIN` selalu ditolak. Sampai fase 8, API hanya memverifikasi tanda tangan EOA; smart account (ERC-1271) menyusul bersama US-16.
 - Otorisasi per transaksi: guard API memeriksa peran pengguna (pembeli, penjual, panelis, admin) di setiap endpoint.
 - Bukti: presigned PUT 5 menit, whitelist MIME, batas ukuran. Akses baca lewat presigned GET 5 menit, hanya untuk pihak terkait, panel, dan Wasit; setiap akses dicatat di `audit_logs`.
 - Enkripsi: resi, email, dan nomor HP dienkripsi AES-256-GCM di level aplikasi. Kunci HMAC untuk `trackingHash` dan email terpisah dari kunci enkripsi.
