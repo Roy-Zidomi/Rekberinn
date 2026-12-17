@@ -90,11 +90,26 @@ const offerTypedDataSchema = z.object({
   }),
 });
 
+const shipmentEventViewSchema = z.object({
+  occurredAt: timestamp,
+  /** The courier's own words, e.g. "Paket diproses di gudang sortir". */
+  description: z.string(),
+  location: z.string().nullable(),
+});
+
 const shipmentViewSchema = z.object({
   courierCode: z.enum(COURIER_CODES),
   /** The tracking number (resi), decrypted for the deal's parties, panelists and admins only. */
   trackingNumber: z.string(),
   status: z.enum(SHIPMENT_STATUSES),
+  /** The city the seller entered with the resi, which the oracle compares with the courier's. */
+  destinationCity: z.string().nullable(),
+  /** When the oracle last asked the courier. */
+  lastCheckedAt: timestamp.nullable(),
+  /** When the courier recorded the delivery, as the oracle read it. */
+  deliveredAt: timestamp.nullable(),
+  /** The courier's history, oldest first: the tracking timeline. */
+  events: z.array(shipmentEventViewSchema),
 });
 
 const dealViewSchema = z.object({

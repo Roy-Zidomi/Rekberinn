@@ -74,6 +74,9 @@ const PUBLIC_CODE_ATTEMPTS = 5;
 
 const WINDOW_NAMES = ['ship', 'delivery', 'inspection'] as const;
 
+/** Courier events shown with a shipment: the latest ones, which are the ones that matter. */
+const SHIPMENT_EVENTS_SHOWN = 100;
+
 function validationFailed(details: ErrorDetail[]): ApiError {
   return new ApiError(
     HttpStatus.BAD_REQUEST,
@@ -436,8 +439,9 @@ export class DealsService {
   /**
    * Registers the parcel of a paid deal and returns the `trackingHash` for the seller's
    * `markShipped`. The tracking number is stored encrypted and bound to the deal. Until the escrow
-   * records the shipment the seller may correct it; the same number again is a retried request.
-   * A number another deal already used is refused, as the escrow would refuse it.
+   * records the shipment the seller may correct it, or the destination city; the same number and
+   * city again is a retried request. A number another deal already used is refused, as the escrow
+   * would refuse it.
    */
   async registerShipment(
     dealId: string,
@@ -447,7 +451,7 @@ export class DealsService {
   ): Promise<RegisterShipmentResponse> {
     const hash = trackingHash(this.env.TRACKING_HMAC_KEY, input.courierCode, input.trackingNumber);
     try {
-      const status = await this.db.transaction().execute(async (trx) => {
+      await this.db.transaction().execute(async (trx) => {
         const deal = await trx
           .selectFrom('deals')
           .select('status')
@@ -456,11 +460,15 @@ export class DealsService {
           .executeTakeFirstOrThrow();
         const existing = await trx
           .selectFrom('shipments')
-          .select(['tracking_hash', 'status'])
+          .select(['tracking_hash', 'status', 'destination_city'])
           .where('deal_id', '=', dealId)
           .executeTakeFirst();
-        if (existing !== undefined && bytesToHex(existing.tracking_hash) === hash) {
-          return existing.status;
+        if (
+          existing !== undefined &&
+          bytesToHex(existing.tracking_hash) === hash &&
+          (existing.destination_city === input.destinationCity || existing.status !== 'registered')
+        ) {
+          return;
         }
         if (
           deal.status !== 'funded' ||
@@ -481,20 +489,16 @@ export class DealsService {
             trackingNumberAad(dealId),
           ),
           tracking_hash: hexToBytes(hash),
+          destination_city: input.destinationCity,
         };
-        const saved =
-          existing === undefined
-            ? await trx
-                .insertInto('shipments')
-                .values({ deal_id: dealId, ...values })
-                .returning('status')
-                .executeTakeFirstOrThrow()
-            : await trx
-                .updateTable('shipments')
-                .set(values)
-                .where('deal_id', '=', dealId)
-                .returning('status')
-                .executeTakeFirstOrThrow();
+        if (existing === undefined) {
+          await trx
+            .insertInto('shipments')
+            .values({ deal_id: dealId, ...values })
+            .execute();
+        } else {
+          await trx.updateTable('shipments').set(values).where('deal_id', '=', dealId).execute();
+        }
         await recordAudit(trx, {
           actorUserId: auth.userId,
           actorKind: 'user',
@@ -505,16 +509,10 @@ export class DealsService {
           data: { courierCode: input.courierCode, trackingHash: hash },
           ip,
         });
-        return saved.status;
       });
-      return {
-        trackingHash: hash,
-        shipment: {
-          courierCode: input.courierCode,
-          trackingNumber: input.trackingNumber,
-          status,
-        },
-      };
+      const shipment = await this.shipmentOf(dealId);
+      if (shipment === null) throw new Error(`The shipment of deal ${dealId} vanished`);
+      return { trackingHash: hash, shipment };
     } catch (error) {
       if (isUniqueViolation(error, 'shipments_tracking_hash_key')) {
         throw new ApiError(
@@ -704,14 +702,34 @@ export class DealsService {
     };
   }
 
-  /** The deal's parcel with its tracking number decrypted, for viewers with a role only. */
+  /**
+   * The deal's parcel with its tracking number decrypted and the courier's history, for viewers
+   * with a role only: the history may name the person who received the parcel.
+   */
   private async shipmentOf(dealId: string): Promise<ShipmentView | null> {
     const row = await this.db
       .selectFrom('shipments')
-      .select(['courier_code', 'tracking_number_enc', 'status'])
+      .select([
+        'id',
+        'courier_code',
+        'tracking_number_enc',
+        'status',
+        'destination_city',
+        'last_checked_at',
+        'delivered_at',
+      ])
       .where('deal_id', '=', dealId)
       .executeTakeFirst();
     if (row === undefined) return null;
+    // The latest events, should a courier report an unusually long history.
+    const events = await this.db
+      .selectFrom('shipment_events')
+      .select(['occurred_at', 'status_text', 'location'])
+      .where('shipment_id', '=', row.id)
+      .orderBy('occurred_at', 'desc')
+      .orderBy('id', 'desc')
+      .limit(SHIPMENT_EVENTS_SHOWN)
+      .execute();
     return {
       courierCode: courierCodeOf(row.courier_code),
       trackingNumber: decryptString(
@@ -720,6 +738,14 @@ export class DealsService {
         trackingNumberAad(dealId),
       ),
       status: row.status,
+      destinationCity: row.destination_city,
+      lastCheckedAt: row.last_checked_at?.toISOString() ?? null,
+      deliveredAt: row.delivered_at?.toISOString() ?? null,
+      events: events.reverse().map((event) => ({
+        occurredAt: event.occurred_at.toISOString(),
+        description: event.status_text,
+        location: event.location,
+      })),
     };
   }
 }

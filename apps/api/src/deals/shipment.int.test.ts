@@ -113,7 +113,15 @@ describe('shipments', () => {
     const expectedHash = trackingHash(TEST_TRACKING_HMAC_KEY, 'jne', 'DEMO-OK-0001');
     expect(registered).toEqual({
       trackingHash: expectedHash,
-      shipment: { courierCode: 'jne', trackingNumber: 'DEMO-OK-0001', status: 'registered' },
+      shipment: {
+        courierCode: 'jne',
+        trackingNumber: 'DEMO-OK-0001',
+        status: 'registered',
+        destinationCity: null,
+        lastCheckedAt: null,
+        deliveredAt: null,
+        events: [],
+      },
     });
 
     const row = await db
@@ -159,6 +167,10 @@ describe('shipments', () => {
       courierCode: 'jne',
       trackingNumber: 'DEMO-OK-0002',
       status: 'registered',
+      destinationCity: null,
+      lastCheckedAt: null,
+      deliveredAt: null,
+      events: [],
     });
     const anonymous = (await request(app.getHttpServer()).get(`/d/${deal.publicCode}`).expect(200))
       .body as PublicDealView;
@@ -190,6 +202,87 @@ describe('shipments', () => {
       )
     ).body as RegisterShipmentResponse;
     expect(repeated.shipment.status).toBe('in_transit');
+  });
+
+  it('keeps the destination city, and shows the courier history to the parties', async () => {
+    const seller = await wallet();
+    const buyer = await wallet();
+    const deal = await offeredDeal(seller);
+    await markFunded(deal.id, buyer);
+    const parcel = { courierCode: 'sicepat', trackingNumber: '004455667788' };
+
+    const registered = (
+      await ship(seller, deal.id, { ...parcel, destinationCity: ' Kota  Bandung ' }).expect(200)
+    ).body as RegisterShipmentResponse;
+    expect(registered.shipment.destinationCity).toBe('Kota Bandung');
+    // Until the escrow records the shipment, the city may be corrected with the same number.
+    const corrected = (
+      await ship(seller, deal.id, { ...parcel, destinationCity: 'Kab. Bandung' }).expect(200)
+    ).body as RegisterShipmentResponse;
+    expect(corrected).toMatchObject({
+      trackingHash: registered.trackingHash,
+      shipment: { destinationCity: 'Kab. Bandung' },
+    });
+    const invalid = await ship(seller, deal.id, { ...parcel, destinationCity: 'Bandung<br>' });
+    expect(invalid.status).toBe(400);
+
+    // What the indexer and the oracle write once the parcel is on its way.
+    await db.updateTable('deals').set({ status: 'shipped' }).where('id', '=', deal.id).execute();
+    const { id: shipmentId } = await db
+      .updateTable('shipments')
+      .set({ status: 'in_transit', last_checked_at: new Date('2026-12-17T03:05:00Z') })
+      .where('deal_id', '=', deal.id)
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto('shipment_events')
+      .values([
+        {
+          shipment_id: shipmentId,
+          occurred_at: new Date('2026-12-17T03:00:00Z'),
+          status_text: 'Paket diproses di gudang sortir',
+          location: 'BANDUNG',
+        },
+        {
+          shipment_id: shipmentId,
+          occurred_at: new Date('2026-12-16T10:00:00Z'),
+          status_text: 'Paket diterima di gerai pengirim',
+          location: null,
+        },
+      ])
+      .execute();
+
+    // Shipped, the city is fixed: the same number with another city changes nothing.
+    const late = (
+      await ship(seller, deal.id, { ...parcel, destinationCity: 'Surabaya' }).expect(200)
+    ).body as RegisterShipmentResponse;
+    expect(late.shipment.destinationCity).toBe('Kab. Bandung');
+
+    const asBuyer = (await client(app, buyer.session).get(`/deals/${deal.id}`).expect(200))
+      .body as PartyDealView;
+    expect(asBuyer.shipment).toEqual({
+      courierCode: 'sicepat',
+      trackingNumber: '004455667788',
+      status: 'in_transit',
+      destinationCity: 'Kab. Bandung',
+      lastCheckedAt: '2026-12-17T03:05:00.000Z',
+      deliveredAt: null,
+      events: [
+        {
+          occurredAt: '2026-12-16T10:00:00.000Z',
+          description: 'Paket diterima di gerai pengirim',
+          location: null,
+        },
+        {
+          occurredAt: '2026-12-17T03:00:00.000Z',
+          description: 'Paket diproses di gudang sortir',
+          location: 'BANDUNG',
+        },
+      ],
+    });
+    const anonymous = (await request(app.getHttpServer()).get(`/d/${deal.publicCode}`).expect(200))
+      .body as PublicDealView;
+    expect(anonymous.shipment).toBeNull();
   });
 
   it('refuses a tracking number that another deal used, and unknown couriers', async () => {

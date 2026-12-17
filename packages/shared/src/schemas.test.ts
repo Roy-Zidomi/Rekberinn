@@ -149,10 +149,23 @@ describe('addDealPhotoSchema', () => {
 });
 
 describe('registerShipmentSchema', () => {
+  it('keeps the destination city the seller entered, and none when left empty', () => {
+    const parcel = { courierCode: 'jne', trackingNumber: 'DEMO-OK-1234' };
+    expect(
+      registerShipmentSchema.parse({ ...parcel, destinationCity: '  Kab.  Bandung Barat ' }),
+    ).toMatchObject({ destinationCity: 'Kab. Bandung Barat' });
+    expect(registerShipmentSchema.parse({ ...parcel, destinationCity: '   ' })).toMatchObject({
+      destinationCity: null,
+    });
+    for (const destinationCity of ['Jakarta<script>', 'Kota\nBandung', 'B'.repeat(81)]) {
+      expect(registerShipmentSchema.safeParse({ ...parcel, destinationCity }).success).toBe(false);
+    }
+  });
+
   it('trims and upper-cases the tracking number of a known courier', () => {
     expect(
       registerShipmentSchema.parse({ courierCode: 'jne', trackingNumber: '  demo-ok-1234 ' }),
-    ).toEqual({ courierCode: 'jne', trackingNumber: 'DEMO-OK-1234' });
+    ).toEqual({ courierCode: 'jne', trackingNumber: 'DEMO-OK-1234', destinationCity: null });
     expect(courierName('jnt')).toBe('J&T Express');
     expect(courierName('kilat')).toBe('kilat');
   });

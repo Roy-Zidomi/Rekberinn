@@ -123,9 +123,14 @@ export const offerSignatureSchema = z.strictObject({ signature: signatureSchema 
 
 export type OfferSignatureRequest = z.input<typeof offerSignatureSchema>;
 
+/** The longest destination city the seller may enter with a resi. */
+export const DESTINATION_CITY_MAX_LENGTH = 80;
+
 /**
  * A tracking number (resi) the seller registers before sending `markShipped`. It is kept upper
- * case, as `trackingHash` reads it, so ` jx-123 ` and `JX-123` are the same parcel.
+ * case, as `trackingHash` reads it, so ` jx-123 ` and `JX-123` are the same parcel. The optional
+ * destination city is the one on the courier's label: the oracle compares it with the courier's
+ * record, and the buyer sees it on the deal. Left empty, it is not checked.
  */
 export const registerShipmentSchema = z.strictObject({
   courierCode: z.enum(COURIER_CODES),
@@ -134,6 +139,15 @@ export const registerShipmentSchema = z.strictObject({
     .trim()
     .regex(TRACKING_NUMBER_PATTERN, 'Expected 6 to 40 letters, digits or hyphens')
     .transform((value) => value.toUpperCase()),
+  destinationCity: z
+    .string()
+    .trim()
+    .max(DESTINATION_CITY_MAX_LENGTH)
+    .regex(/^[\p{L}\p{N} .,'()/-]*$/u, "Expected letters, digits, spaces and . , ' ( ) / -")
+    .optional()
+    .transform((value) =>
+      value === undefined || value === '' ? null : value.replace(/\s+/g, ' '),
+    ),
 });
 
 export type RegisterShipmentRequest = z.input<typeof registerShipmentSchema>;
