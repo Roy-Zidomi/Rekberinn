@@ -91,6 +91,10 @@ test('a deal goes from a shared link to a withdrawal', async ({ browser }) => {
     await snapshot(buyer, '03-buyer-pay');
     await pay.click();
     await expect(buyer.getByRole('heading', { name: 'Dana kamu aman di escrow' })).toBeVisible();
+    // US-02: the deal reads "Dana diamankan" within 30 seconds of the confirmed payment.
+    await expect(buyer.getByText('Dana diamankan', { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
     await snapshot(buyer, '04-buyer-funded');
   });
 
@@ -104,6 +108,8 @@ test('a deal goes from a shared link to a withdrawal', async ({ browser }) => {
     await snapshot(seller, '05-seller-ship');
     await seller.getByRole('button', { name: 'Tandai sudah dikirim' }).click();
     await expect(seller.getByRole('heading', { name: 'Paket dikirim' })).toBeVisible();
+    // US-03: the deal reads "Dikirim" and shows the seller the courier and the resi.
+    await expect(seller.getByText('Dikirim', { exact: true })).toBeVisible();
     await expect(seller.getByText('JNE · DEMO-OK-12345').first()).toBeVisible();
   });
 
