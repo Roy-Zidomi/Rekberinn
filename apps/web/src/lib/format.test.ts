@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatCountdown, formatDuration, shortAddress } from './format';
+import { formatBps, formatCountdown, formatDuration, shortAddress } from './format';
 
 describe('formatDuration', () => {
   it('names windows in at most two units', () => {
@@ -27,5 +27,13 @@ describe('formatCountdown', () => {
 describe('shortAddress', () => {
   it('keeps the start and the end of an address', () => {
     expect(shortAddress('0x8f3c2b1a00000000000000000000000000a21d')).toBe('0x8f3c…a21d');
+  });
+});
+
+describe('formatBps', () => {
+  it('writes basis points as an Indonesian percentage', () => {
+    expect(formatBps(100)).toBe('1%');
+    expect(formatBps(150)).toBe('1,5%');
+    expect(formatBps(0)).toBe('0%');
   });
 });

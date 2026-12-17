@@ -75,6 +75,11 @@ export function formatDate(date: Date): string {
   return DATE.format(date);
 }
 
+/** Basis points as a percentage: 100 -> `1%`, 150 -> `1,5%`. */
+export function formatBps(bps: number): string {
+  return `${(bps / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`;
+}
+
 /** A Unix timestamp in seconds, as the escrow stores times, to a Date. */
 export function fromUnix(seconds: bigint | number): Date {
   return new Date(Number(seconds) * 1000);
