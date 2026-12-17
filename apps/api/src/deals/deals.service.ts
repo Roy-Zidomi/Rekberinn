@@ -25,14 +25,17 @@ import {
   rekberinDomain,
   rekberinTypedData,
   type AddDealPhotoInput,
+  type CourierCode,
   type CreateDealInput,
   type DealPhotoMimeType,
   type DealTerms,
   type DealTimeParams,
   type DealWindows,
   type OfferMessage,
+  type RegisterShipmentInput,
   type RekberinDomain,
 } from '@rekberin/shared';
+import { decryptString, encrypt, trackingHash, trackingNumberAad } from '@rekberin/shared/crypto';
 import { verifyTypedData, zeroAddress, type Address, type Hex } from 'viem';
 
 import { recordAudit } from '../audit/audit.js';
@@ -50,10 +53,13 @@ import type {
   OfferResponse,
   PartyDealView,
   PublicDealView,
+  RegisterShipmentResponse,
 } from './deals.schemas.js';
 import { generatePublicCode } from './public-code.js';
 
 type DealRow = Selectable<Deals> & { seller_address: string };
+
+type ShipmentView = NonNullable<PartyDealView['shipment']>;
 
 interface PhotoRow {
   id: string;
@@ -106,6 +112,11 @@ function resolveWindows(
   }));
   if (details.length > 0) throw validationFailed(details);
   return windows;
+}
+
+/** Courier codes in `shipments` passed the request schema when they were written. */
+function courierCodeOf(value: string): CourierCode {
+  return value as CourierCode;
 }
 
 function photoMimeType(value: string): DealPhotoMimeType {
@@ -422,6 +433,100 @@ export class DealsService {
     return this.partyView({ dealId, roles: ['seller'] }, auth, ip);
   }
 
+  /**
+   * Registers the parcel of a paid deal and returns the `trackingHash` for the seller's
+   * `markShipped`. The tracking number is stored encrypted and bound to the deal. Until the escrow
+   * records the shipment the seller may correct it; the same number again is a retried request.
+   * A number another deal already used is refused, as the escrow would refuse it.
+   */
+  async registerShipment(
+    dealId: string,
+    auth: AuthContext,
+    input: RegisterShipmentInput,
+    ip: string | null,
+  ): Promise<RegisterShipmentResponse> {
+    const hash = trackingHash(this.env.TRACKING_HMAC_KEY, input.courierCode, input.trackingNumber);
+    try {
+      const status = await this.db.transaction().execute(async (trx) => {
+        const deal = await trx
+          .selectFrom('deals')
+          .select('status')
+          .where('id', '=', dealId)
+          .forUpdate()
+          .executeTakeFirstOrThrow();
+        const existing = await trx
+          .selectFrom('shipments')
+          .select(['tracking_hash', 'status'])
+          .where('deal_id', '=', dealId)
+          .executeTakeFirst();
+        if (existing !== undefined && bytesToHex(existing.tracking_hash) === hash) {
+          return existing.status;
+        }
+        if (
+          deal.status !== 'funded' ||
+          (existing !== undefined && existing.status !== 'registered')
+        ) {
+          throw new ApiError(
+            HttpStatus.CONFLICT,
+            'DEAL_NOT_FUNDED',
+            'Only a paid deal that is not shipped yet takes a tracking number',
+          );
+        }
+
+        const values = {
+          courier_code: input.courierCode,
+          tracking_number_enc: encrypt(
+            this.env.ENCRYPTION_KEY,
+            input.trackingNumber,
+            trackingNumberAad(dealId),
+          ),
+          tracking_hash: hexToBytes(hash),
+        };
+        const saved =
+          existing === undefined
+            ? await trx
+                .insertInto('shipments')
+                .values({ deal_id: dealId, ...values })
+                .returning('status')
+                .executeTakeFirstOrThrow()
+            : await trx
+                .updateTable('shipments')
+                .set(values)
+                .where('deal_id', '=', dealId)
+                .returning('status')
+                .executeTakeFirstOrThrow();
+        await recordAudit(trx, {
+          actorUserId: auth.userId,
+          actorKind: 'user',
+          action: 'deal.shipment_registered',
+          entityType: 'deal',
+          entityId: dealId,
+          // The hash only: tracking numbers never go into logs or audit data.
+          data: { courierCode: input.courierCode, trackingHash: hash },
+          ip,
+        });
+        return saved.status;
+      });
+      return {
+        trackingHash: hash,
+        shipment: {
+          courierCode: input.courierCode,
+          trackingNumber: input.trackingNumber,
+          status,
+        },
+      };
+    } catch (error) {
+      if (isUniqueViolation(error, 'shipments_tracking_hash_key')) {
+        throw new ApiError(
+          HttpStatus.CONFLICT,
+          'TRACKING_ALREADY_USED',
+          'Another deal already used this tracking number',
+        );
+      }
+      throw error;
+    }
+  }
+
   /** The full deal for a party, panelist or admin. Staff views are audited. */
   async partyView(
     access: DealAccessContext,
@@ -560,6 +665,7 @@ export class DealsService {
 
   private async view(deal: DealRow, viewerRoles: DealRole[]): Promise<PartyDealView> {
     const photos = await this.photosOf(deal.id);
+    const shipment = viewerRoles.length === 0 ? null : await this.shipmentOf(deal.id);
     return {
       id: deal.id,
       publicCode: deal.public_code,
@@ -592,8 +698,28 @@ export class DealsService {
           url: await this.storage.presignDownload(photo.storage_key),
         })),
       ),
+      shipment,
       createdAt: deal.created_at.toISOString(),
       viewerRoles,
+    };
+  }
+
+  /** The deal's parcel with its tracking number decrypted, for viewers with a role only. */
+  private async shipmentOf(dealId: string): Promise<ShipmentView | null> {
+    const row = await this.db
+      .selectFrom('shipments')
+      .select(['courier_code', 'tracking_number_enc', 'status'])
+      .where('deal_id', '=', dealId)
+      .executeTakeFirst();
+    if (row === undefined) return null;
+    return {
+      courierCode: courierCodeOf(row.courier_code),
+      trackingNumber: decryptString(
+        this.env.ENCRYPTION_KEY,
+        row.tracking_number_enc,
+        trackingNumberAad(dealId),
+      ),
+      status: row.status,
     };
   }
 }

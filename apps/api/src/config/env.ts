@@ -1,5 +1,10 @@
 import { addressSchema } from '@rekberin/shared';
-import { decodeBase64Key, HMAC_MIN_KEY_BYTES, type KeyLength } from '@rekberin/shared/crypto';
+import {
+  AES_KEY_BYTES,
+  decodeBase64Key,
+  HMAC_MIN_KEY_BYTES,
+  type KeyLength,
+} from '@rekberin/shared/crypto';
 import { z } from 'zod';
 
 /** A base64 secret, decoded once at start-up. Errors name the variable but never its value. */
@@ -44,6 +49,10 @@ export const envSchema = z.object({
   S3_BUCKET_MEDIA: z.string().min(3).default('rekberin-media'),
   /** Key for the CSRF tokens derived from session ids. */
   SESSION_SECRET: base64Secret('SESSION_SECRET', { minBytes: HMAC_MIN_KEY_BYTES }),
+  /** AES-256-GCM key for personal data at rest, such as tracking numbers. */
+  ENCRYPTION_KEY: base64Secret('ENCRYPTION_KEY', { bytes: AES_KEY_BYTES }),
+  /** Key of `trackingHash`, the HMAC of courier and tracking number that goes on-chain. */
+  TRACKING_HMAC_KEY: base64Secret('TRACKING_HMAC_KEY', { minBytes: HMAC_MIN_KEY_BYTES }),
 });
 
 export type Env = z.output<typeof envSchema>;

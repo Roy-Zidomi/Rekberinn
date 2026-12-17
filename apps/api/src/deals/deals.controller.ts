@@ -14,8 +14,10 @@ import {
   addDealPhotoSchema,
   createDealRequestSchema,
   offerSignatureSchema,
+  registerShipmentSchema,
   type AddDealPhotoInput,
   type CreateDealInput,
+  type RegisterShipmentInput,
 } from '@rekberin/shared';
 import type { Request } from 'express';
 import type { z } from 'zod';
@@ -33,12 +35,14 @@ import {
   partyDealViewSchema,
   publicCodeSchema,
   publicDealViewSchema,
+  registerShipmentResponseSchema,
   type AddPhotoResponse,
   type MyDealsQuery,
   type MyDealsResponse,
   type OfferResponse,
   type PartyDealView,
   type PublicDealView,
+  type RegisterShipmentResponse,
 } from './deals.schemas.js';
 import { DealsService } from './deals.service.js';
 
@@ -103,6 +107,23 @@ export class DealsController {
     @Req() request: Request,
   ): Promise<PartyDealView> {
     return this.deals.signOffer(id, auth, body.signature, request.ip ?? null);
+  }
+
+  /**
+   * Registers the courier and tracking number of a paid deal. Returns the `trackingHash` the
+   * seller's wallet then sends to `markShipped`.
+   */
+  @Post('deals/:id/shipment')
+  @HttpCode(HttpStatus.OK)
+  @DealAccess('seller')
+  @ApiOkResponse({ standardSchema: registerShipmentResponseSchema })
+  registerShipment(
+    @Param('id', { schema: dealIdSchema }) id: string,
+    @Body({ schema: registerShipmentSchema }) body: RegisterShipmentInput,
+    @CurrentAuth() auth: AuthContext,
+    @Req() request: Request,
+  ): Promise<RegisterShipmentResponse> {
+    return this.deals.registerShipment(id, auth, body, request.ip ?? null);
   }
 
   /** The page a buyer opens from the shared link. */

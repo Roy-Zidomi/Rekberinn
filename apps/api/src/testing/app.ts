@@ -6,8 +6,10 @@ import { AppModule } from '../app.module.js';
 import { configureApp } from '../app.setup.js';
 import { ENV, parseEnv, type Env } from '../config/env.js';
 
-/** Test-only key, never used outside tests. */
+/** Test-only keys, never used outside tests. */
 const TEST_SESSION_SECRET = Buffer.alloc(32, 1).toString('base64');
+export const TEST_ENCRYPTION_KEY = Buffer.alloc(32, 7);
+export const TEST_TRACKING_HMAC_KEY = Buffer.alloc(32, 8);
 
 /** A valid environment for tests. Unit tests point DATABASE_URL at a port nothing listens on. */
 export function testEnv(overrides: NodeJS.ProcessEnv = {}): Env {
@@ -18,6 +20,8 @@ export function testEnv(overrides: NodeJS.ProcessEnv = {}): Env {
     DEMO_MODE: 'true',
     CHAIN_ID: '31337',
     SESSION_SECRET: TEST_SESSION_SECRET,
+    ENCRYPTION_KEY: TEST_ENCRYPTION_KEY.toString('base64'),
+    TRACKING_HMAC_KEY: TEST_TRACKING_HMAC_KEY.toString('base64'),
     // The addresses a fresh Anvil deployment gets, as in the EIP-712 fixture.
     ESCROW_ADDRESS: '0xe7f1725e7734ce288f8367e1bb143e90bb3f0512',
     MIDR_ADDRESS: '0x5fbdb2315678afecb367f032d93f642f64180aa3',

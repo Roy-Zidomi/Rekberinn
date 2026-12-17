@@ -3,10 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { parseEnv } from './env.js';
 
 const SECRET = Buffer.alloc(32, 2);
+const ENCRYPTION_KEY = Buffer.alloc(32, 4);
+const TRACKING_HMAC_KEY = Buffer.alloc(32, 5);
 const REQUIRED = {
   DATABASE_URL: 'postgres://x',
   CHAIN_ID: '31337',
   SESSION_SECRET: SECRET.toString('base64'),
+  ENCRYPTION_KEY: ENCRYPTION_KEY.toString('base64'),
+  TRACKING_HMAC_KEY: TRACKING_HMAC_KEY.toString('base64'),
   ESCROW_ADDRESS: '0xE7f1725E7734CE288F8367e1Bb143E90bb3F0512',
   MIDR_ADDRESS: '0x5fbdb2315678afecb367f032d93f642f64180aa3',
   S3_ENDPOINT: 'http://localhost:9000',
@@ -24,7 +28,7 @@ function errorMessage(run: () => unknown): string {
 }
 
 describe('parseEnv', () => {
-  it('applies defaults, normalises the web origin and decodes the session secret', () => {
+  it('applies defaults, normalises the web origin and decodes the keys', () => {
     const env = parseEnv({ ...REQUIRED, WEB_ORIGIN: 'http://localhost:3000/' });
 
     expect(env).toMatchObject({
@@ -38,6 +42,8 @@ describe('parseEnv', () => {
       S3_BUCKET_MEDIA: 'rekberin-media',
     });
     expect(env.SESSION_SECRET.equals(SECRET)).toBe(true);
+    expect(env.ENCRYPTION_KEY.equals(ENCRYPTION_KEY)).toBe(true);
+    expect(env.TRACKING_HMAC_KEY.equals(TRACKING_HMAC_KEY)).toBe(true);
   });
 
   it('stops on a missing or invalid value', () => {
@@ -57,6 +63,15 @@ describe('parseEnv', () => {
     expect(weak).not.toContain(short);
     expect(errorMessage(() => parseEnv({ ...REQUIRED, SESSION_SECRET: 'not base64!' }))).toContain(
       'SESSION_SECRET must be base64',
+    );
+    // AES-256 takes exactly 32 bytes; the tracking HMAC at least 32.
+    const long = Buffer.alloc(48, 6).toString('base64');
+    expect(errorMessage(() => parseEnv({ ...REQUIRED, ENCRYPTION_KEY: long }))).toContain(
+      'ENCRYPTION_KEY',
+    );
+    expect(parseEnv({ ...REQUIRED, TRACKING_HMAC_KEY: long }).TRACKING_HMAC_KEY).toHaveLength(48);
+    expect(errorMessage(() => parseEnv({ ...REQUIRED, TRACKING_HMAC_KEY: short }))).toContain(
+      'TRACKING_HMAC_KEY must decode to at least 32 bytes',
     );
   });
 });

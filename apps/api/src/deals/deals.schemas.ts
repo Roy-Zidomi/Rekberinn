@@ -2,8 +2,9 @@
  * Request and response schemas of the deal endpoints. Requests reuse the shared schemas; the
  * response schemas document the JSON and type what the handlers return.
  */
-import type { DealStatus } from '@rekberin/db';
+import type { DealStatus, ShipmentStatus } from '@rekberin/db';
 import {
+  COURIER_CODES,
   DEAL_CATEGORIES,
   DEAL_PHOTO_MIME_TYPES,
   EIP712_NAME,
@@ -28,6 +29,13 @@ export const DEAL_STATUSES = [
   'expired',
   'cancelled',
 ] as const satisfies readonly DealStatus[];
+
+export const SHIPMENT_STATUSES = [
+  'registered',
+  'in_transit',
+  'delivered',
+  'invalid',
+] as const satisfies readonly ShipmentStatus[];
 
 export const dealIdSchema = z.uuid().transform((value) => value.toLowerCase());
 
@@ -82,6 +90,13 @@ const offerTypedDataSchema = z.object({
   }),
 });
 
+const shipmentViewSchema = z.object({
+  courierCode: z.enum(COURIER_CODES),
+  /** The tracking number (resi), decrypted for the deal's parties, panelists and admins only. */
+  trackingNumber: z.string(),
+  status: z.enum(SHIPMENT_STATUSES),
+});
+
 const dealViewSchema = z.object({
   id: z.uuid(),
   publicCode: z.string(),
@@ -109,6 +124,8 @@ const dealViewSchema = z.object({
   }),
   offerExpiresAt: timestamp,
   photos: z.array(photoViewSchema),
+  /** Null until the seller registers a tracking number, and for viewers without a role. */
+  shipment: shipmentViewSchema.nullable(),
   createdAt: timestamp,
   viewerRoles: z.array(z.enum(DEAL_ROLES)),
 });
@@ -144,6 +161,13 @@ export const addPhotoResponseSchema = z.object({
   }),
 });
 export type AddPhotoResponse = z.input<typeof addPhotoResponseSchema>;
+
+/** `POST /deals/:id/shipment`: what the seller's wallet passes to `markShipped`. */
+export const registerShipmentResponseSchema = z.object({
+  trackingHash: hex,
+  shipment: shipmentViewSchema,
+});
+export type RegisterShipmentResponse = z.input<typeof registerShipmentResponseSchema>;
 
 export const myDealsResponseSchema = z.object({
   deals: z.array(
