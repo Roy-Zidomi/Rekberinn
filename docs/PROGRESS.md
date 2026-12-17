@@ -9,7 +9,7 @@ Cara memperbarui: di akhir setiap fase, centang butir yang selesai, isi status d
 | Fase 0 — Fondasi monorepo | Selesai | 2026-12-17 |
 | Fase 1 — Smart contract | Selesai | 2026-12-17 |
 | Fase 2 — Database + API inti | Selesai | 2026-12-17 |
-| Fase 3 — Worker inti | Belum mulai | - |
+| Fase 3 — Worker inti | Selesai | 2026-12-17 |
 | Fase 4 — Web | Belum mulai | - |
 | Fase 5 — Oracle + keeper | Belum mulai | - |
 | Fase 6 — Sengketa + Wasit | Belum mulai | - |
@@ -93,19 +93,30 @@ Hasil: antrean job, indexer tahan reorg, relayer, keeper dasar. Gate: tidak ada.
 
 ### Pekerjaan
 
-- [ ] Job runner generik: dequeue `SKIP LOCKED`, concurrency per queue, backoff, status `dead`, reclaim job macet, idempotency key, propagasi `traceparent`; fungsi enqueue di `packages/db` agar dipakai juga oleh API
-- [ ] Indexer: `getLogs` per rentang ≤ 2.000 blok sampai `latest − CONFIRMATIONS`, `chain_events` idempoten, deteksi reorg lewat hash blok di `chain_cursors`, rollback (`removed = true`) lalu proyeksi ulang, dan job turunan
-- [ ] Relayer: proses `chain_txs` (simulasi `eth_call`, nonce berurutan, kirim, tunggu receipt, bump gas, status `confirmed`/`reverted`/`failed`)
-- [ ] Keeper: job `keeper.scan` tiap menit untuk `finalizeAfterInspection`, `finalizeRuling`, dan `forceSplit` lewat `chain_txs` dengan `idempotency_key`, plus notifikasi saat jendela kirim lewat
-- [ ] Notifier: `notifications` in-app dan email lewat SMTP (Mailpit di lokal), template Bahasa Indonesia
+- [x] Job runner generik: dequeue `SKIP LOCKED`, concurrency per queue, backoff, status `dead`, reclaim job macet, idempotency key, propagasi `traceparent`; fungsi enqueue di `packages/db` agar dipakai juga oleh API
+- [x] Indexer: `getLogs` per rentang ≤ 2.000 blok sampai `latest − CONFIRMATIONS`, `chain_events` idempoten, deteksi reorg lewat hash blok di `chain_cursors`, rollback (`removed = true`) lalu proyeksi ulang, dan job turunan
+- [x] Relayer: proses `chain_txs` (simulasi `eth_call`, nonce berurutan, kirim, tunggu receipt, bump gas, status `confirmed`/`reverted`/`failed`)
+- [x] Keeper: job `keeper.scan` tiap menit untuk `finalizeAfterInspection`, `finalizeRuling`, dan `forceSplit` lewat `chain_txs` dengan `idempotency_key`, plus notifikasi saat jendela kirim lewat
+- [x] Notifier: `notifications` in-app dan email lewat SMTP (Mailpit di lokal), template Bahasa Indonesia
 
 ### Selesai bila
 
-- [ ] `fund` lewat skrip viem → status `deals` menjadi `funded` dalam ≤ 30 detik
-- [ ] Event yang sama diproses dua kali → hasil tetap sama
-- [ ] Reorg disimulasikan (snapshot/revert Anvil lalu blok berbeda) → event lama ditandai `removed` dan proyeksi benar
-- [ ] `finalizeAfterInspection` terkirim otomatis setelah waktu dimajukan (`evm_increaseTime`)
-- [ ] `pnpm check` hijau
+- [x] `fund` lewat skrip viem → status `deals` menjadi `funded` dalam ≤ 30 detik (terproyeksi sekitar 1,3–1,5 detik setelah tx terkonfirmasi)
+- [x] Event yang sama diproses dua kali → hasil tetap sama
+- [x] Reorg disimulasikan (snapshot/revert Anvil lalu blok berbeda) → event lama ditandai `removed` dan proyeksi benar
+- [x] `finalizeAfterInspection` terkirim otomatis setelah waktu dimajukan (`evm_increaseTime`): runner → keeper → relayer → indexer, `released` sekitar 2,8 detik setelah jam dimajukan
+- [x] `pnpm check` hijau
+
+### Catatan
+
+- Migrasi kedua `20261217000001_indexer_relayer.sql` menambah `chain_events.block_timestamp` (proyeksi ulang setelah reorg tidak perlu RPC) dan `chain_txs.replaced_tx_hashes` (hash lama setelah bump gas).
+- Env baru: `ESCROW_START_BLOCK` (blok awal indexer, default 0) dan `SMTP_FROM`. `CONFIRMATIONS` dipakai indexer dan relayer.
+- Keeper membandingkan batas waktu dengan waktu blok terbaru, bukan `now()`, karena kontrak memakai `block.timestamp` dan jam Anvil bisa dimajukan. Integration test worker memajukan jam Anvil pengembangan.
+- Job `oracle.track` (dari `DealShipped`) dan `dispute.opened` (dari `DisputeOpened`) sudah dibuat indexer, tetapi handler-nya baru ada di Fase 5 dan 6; sampai saat itu job tersebut tetap `queued`.
+- Email hanya dikirim ke alamat terverifikasi. API belum menyimpan email; saat fitur itu dibuat, enkripsi `users.email_enc` memakai `emailAad(userId)` dari `packages/shared/src/crypto.ts`.
+- Sengketa yang dibuka langsung (bukan lewat oracle) dicatat indexer dengan alasan `other` bila API belum membuat barisnya; Fase 6 membuat baris itu lebih dulu bersama `reasonHash`.
+- Baris `chain_txs` yang `failed` tidak dibuat ulang oleh keeper (idempotency key per transaksi dan aksi). Itu terjadi bila status transaksi sudah berubah atau error RPC melewati 10 percobaan.
+- Transaksi yang dibatalkan off-chain lalu tetap didanai, kemudian pendanaannya hilang karena reorg, kembali ke `awaiting_payment` atau `expired`, bukan `cancelled`.
 
 ## Fase 4 — Web (minggu 7–8)
 

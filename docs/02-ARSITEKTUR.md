@@ -107,11 +107,13 @@ flowchart LR
 
 ## Worker: indexer, relayer, keeper
 
-**Indexer.** Membaca `eth_getLogs` per rentang maksimal 2.000 blok sampai `latest − CONFIRMATIONS`. Sebelum membaca rentang baru, indexer membandingkan hash blok di `chain_cursors` dengan hash di chain. Bila berbeda (reorg), event sejak blok yang berubah ditandai `removed = true`, lalu proyeksi setiap transaksi terdampak dihitung ulang dari event yang tersisa. Proyeksi adalah fungsi murni dari urutan event, sehingga aman dijalankan ulang. Event disimpan dengan `ON CONFLICT (chain_id, tx_hash, log_index) DO NOTHING`.
+**Indexer.** Membaca `eth_getLogs` per rentang maksimal 2.000 blok sampai `latest − CONFIRMATIONS`. Sebelum membaca rentang baru, indexer membandingkan hash blok di `chain_cursors` dengan hash di chain. Bila berbeda (reorg), event sejak blok yang berubah ditandai `removed = true`, lalu proyeksi setiap transaksi terdampak dihitung ulang dari event yang tersisa. Proyeksi adalah fungsi murni dari urutan event, sehingga aman dijalankan ulang. Event disimpan secara idempoten per `(chain_id, tx_hash, log_index)`: baris aktif tidak berubah, dan baris yang ditandai `removed` dihidupkan lagi bila tx yang sama ditambang ulang. Event yang baru diterapkan membuat job turunan (notifikasi, `oracle.track`, `dispute.opened`) dengan idempotency key per transaksi dan langkah.
 
-**Relayer.** Mengambil `chain_txs` berstatus `pending`, mensimulasikan panggilan (`eth_call`), lalu mengirim dengan nonce berurutan dari satu kunci relayer. Simulasi yang revert karena status transaksi sudah berubah ditandai `failed` tanpa retry. Tx yang tertahan di-bump gas-nya; tanda terima dicatat sebagai `confirmed` atau `reverted`.
+**Relayer.** Mengambil `chain_txs` berstatus `pending`, memastikan tujuannya escrow dan fungsinya sesuai jenis baris (allowlist), mensimulasikan panggilan (`eth_call`), lalu menandatangani dengan nonce berurutan dari satu kunci relayer. Hash tx disimpan sebagai `submitted` sebelum dikirim, sehingga crash tidak menghilangkan tx yang sudah ditandatangani, dan advisory lock Postgres mencegah dua worker memakai kunci yang sama bersamaan. Simulasi yang revert karena status transaksi sudah berubah ditandai `failed` tanpa retry; `TooEarly` dicoba lagi saat waktunya tiba, dan error RPC memakai backoff. Tx yang tertahan dikirim ulang dengan nonce yang sama dan fee minimal 20% lebih tinggi (hash lama disimpan di `replaced_tx_hashes`). Tanda terima dicatat sebagai `confirmed` atau `reverted` setelah `CONFIRMATIONS` blok, sama dengan indexer.
 
-**Keeper.** Job `keeper.scan` tiap menit mencari transaksi yang melewati batas waktu (`delivered` + inspeksi, `ruled` + banding, `panel_review` + batas panel) dan membuat `chain_txs` dengan `idempotency_key` per transaksi dan jenis aksi. Untuk `funded` yang lewat jendela kirim, keeper hanya mengirim notifikasi, karena `cancelUnshipped` adalah hak pembeli.
+**Keeper.** Job `keeper.scan` tiap menit mengembalikan job yang macet, lalu mencari transaksi yang melewati batas waktu menurut waktu blok terbaru, bukan jam server (`delivered` + inspeksi, `ruled` + banding, `panel_review` + batas panel). Jendela banding dan batas panel adalah snapshot per transaksi di kontrak, jadi dibaca lewat `getDeal`. Keeper membuat `chain_txs` dengan `idempotency_key` per transaksi dan jenis aksi, misalnya `finalize_inspection:<deal id>`. Untuk `funded` yang lewat jendela kirim, keeper hanya mengirim notifikasi, sekali untuk setiap pihak, karena `cancelUnshipped` adalah hak pembeli.
+
+**Notifier.** Job `notify.send` membuat satu notifikasi in-app per job dan, untuk pengguna dengan email terverifikasi, satu email lewat SMTP (Mailpit di lokal). Teksnya berbahasa Indonesia dan disesuaikan dengan peran penerima. Email didekripsi hanya saat dikirim (AAD `users.email:<user id>`), dan error SMTP disimpan tanpa alamat. Email yang gagal mengulang job tanpa menggandakan notifikasi in-app.
 
 **Antrean job.** Pengambilan job memakai `FOR UPDATE SKIP LOCKED`. Retry memakai backoff eksponensial (5 detik × 2ⁿ, maksimal 1 jam), lalu status `dead` setelah `max_attempts`. Job `running` yang terkunci lebih dari 5 menit dikembalikan ke antrean. Query lengkapnya ada di [04-SKEMA-DATABASE.md](04-SKEMA-DATABASE.md).
 
@@ -211,6 +213,7 @@ S3_BUCKET_EVIDENCE=rekberin-evidence
 CHAIN_ID=31337                      # 84532 untuk Base Sepolia
 RPC_URL=http://localhost:8545
 ESCROW_ADDRESS=
+ESCROW_START_BLOCK=0                # blok deploy escrow; indexer mulai dari sini
 MIDR_ADDRESS=
 CONFIRMATIONS=1
 
@@ -244,6 +247,7 @@ INTERNAL_API_TOKEN=                 # Wasit -> API /internal
 COURIER_PROVIDER=mock
 COURIER_API_KEY=
 SMTP_URL=smtp://localhost:1025      # Mailpit
+SMTP_FROM=                          # default: Rekberin <noreply@rekberin.local>
 
 # OpenTelemetry
 OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
