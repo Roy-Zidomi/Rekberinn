@@ -187,7 +187,15 @@ function PartyActions({
             : `${formatRupiah(chain.amount)} terkunci di escrow. Kirim paketnya, lalu isi kurir dan nomor resi sebelum batas kirim.`}
         </PanelText>
         <Facts items={shipDeadline} />
-        {late ? null : <ShipForm session={session} view={view} account={me} onShipped={refresh} />}
+        {late ? null : (
+          <ShipForm
+            session={session}
+            view={view}
+            account={me}
+            ready={view.status === 'funded'}
+            onShipped={refresh}
+          />
+        )}
         {refund}
       </div>
     );

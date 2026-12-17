@@ -28,11 +28,14 @@ export function ShipForm({
   session,
   view,
   account,
+  ready,
   onShipped,
 }: {
   session: Session;
   view: PublicDealView;
   account: Address;
+  /** False until the server has recorded the payment, which trails the chain by a few seconds. */
+  ready: boolean;
   onShipped: () => Promise<unknown>;
 }) {
   const wagmiConfig = useConfig();
@@ -128,7 +131,18 @@ export function ShipForm({
           </Step>
         </ol>
       )}
-      <Button type="submit" size="lg" className="w-full" pending={stage !== 'idle'}>
+      {ready || stage !== 'idle' ? null : (
+        <p className="text-caption text-ink-mute">
+          Pembayaran sedang dicatat server. Tombol ini aktif dalam beberapa detik.
+        </p>
+      )}
+      <Button
+        type="submit"
+        size="lg"
+        className="w-full"
+        pending={stage !== 'idle'}
+        disabled={!ready}
+      >
         {stage === 'register'
           ? 'Menyimpan resi'
           : stage === 'chain'
