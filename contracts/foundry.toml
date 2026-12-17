@@ -22,7 +22,9 @@ fs_permissions = [
 [lint]
 # The escrow is a time-window state machine, so comparing block.timestamp is its job. Every
 # window is at least 60 seconds, far above what a validator or sequencer can shift a timestamp.
-exclude_lints = ["block-timestamp"]
+# environment-read-across-mutation warns that the via-IR optimizer may cache block.timestamp across
+# vm.warp in tests; this project compiles with the legacy pipeline (no via_ir), where it cannot.
+exclude_lints = ["block-timestamp", "environment-read-across-mutation"]
 
 [profile.default.fuzz]
 runs = 256

@@ -178,7 +178,11 @@ abstract contract BaseTest is Test {
 
     /// @dev None -> Funded with the default offer, funded by `buyer`.
     function _fund() internal returns (bytes32 dealId) {
-        IRekberinEscrow.Offer memory offer = _newOffer();
+        return _fundOffer(_newOffer());
+    }
+
+    /// @dev Funds `offer`, signed with the seller key, as `buyer`.
+    function _fundOffer(IRekberinEscrow.Offer memory offer) internal returns (bytes32 dealId) {
         bytes memory sig = _signOffer(sellerKey, offer);
         vm.prank(buyer);
         dealId = escrow.fund(offer, sig);
@@ -232,6 +236,53 @@ abstract contract BaseTest is Test {
         if (state == IRekberinEscrow.State.Ruled) return _toRuled(RekberinTypes.WASIT_BPS_STEP);
         if (state == IRekberinEscrow.State.PanelReview) return _toPanelReview();
         revert("unsupported state");
+    }
+
+    /// @dev The six non-final states, in lifecycle order.
+    function _activeStates() internal pure returns (IRekberinEscrow.State[6] memory) {
+        return [
+            IRekberinEscrow.State.Funded,
+            IRekberinEscrow.State.Shipped,
+            IRekberinEscrow.State.Delivered,
+            IRekberinEscrow.State.Disputed,
+            IRekberinEscrow.State.Ruled,
+            IRekberinEscrow.State.PanelReview
+        ];
+    }
+
+    /*//////////////////////////////////////////////////////////////
+                                 HELPERS
+    //////////////////////////////////////////////////////////////*/
+
+    /// @dev Order of the secp256k1 group, for building high-s (malleable) signatures.
+    uint256 internal constant SECP256K1_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141;
+
+    function _claimable(address account) internal view returns (uint256) {
+        return escrow.claimable(address(token), account);
+    }
+
+    /// @dev A second escrow with the same configuration: same roles, different EIP-712 domain.
+    function _deployOtherEscrow() internal returns (RekberinEscrow other) {
+        other = new RekberinEscrow(
+            admin, treasury, MIN_WINDOW, MAX_WINDOW, FEE_BPS, RULING_TIMEOUT, APPEAL_WINDOW, PANEL_TIMEOUT
+        );
+        vm.startPrank(admin);
+        other.grantRole(other.ORACLE_ROLE(), oracle);
+        other.grantRole(other.WASIT_ROLE(), wasit);
+        vm.stopPrank();
+    }
+
+    /// @dev The malleable twin of a 65-byte r||s||v signature: same signer under plain ecrecover.
+    function _highS(bytes memory sig) internal pure returns (bytes memory) {
+        bytes32 r;
+        bytes32 s;
+        uint8 v;
+        assembly ("memory-safe") {
+            r := mload(add(sig, 0x20))
+            s := mload(add(sig, 0x40))
+            v := byte(0, mload(add(sig, 0x60)))
+        }
+        return abi.encodePacked(r, bytes32(SECP256K1_N - uint256(s)), v == 27 ? uint8(28) : uint8(27));
     }
 
     /*//////////////////////////////////////////////////////////////
