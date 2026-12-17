@@ -19,7 +19,8 @@
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "abi": "node scripts/export-abi.mjs"
   },
   "devDependencies": {
     "@types/node": "catalog:",
