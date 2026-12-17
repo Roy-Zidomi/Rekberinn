@@ -17,6 +17,7 @@
     "@rekberin/db": "workspace:*",
     "@rekberin/shared": "workspace:*",
     "pino": "catalog:",
+    "viem": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
