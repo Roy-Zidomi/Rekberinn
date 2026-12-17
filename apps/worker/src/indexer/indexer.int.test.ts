@@ -221,6 +221,20 @@ describe('indexer', () => {
     });
   });
 
+  it('projects a payment even after the offer was marked expired', async () => {
+    // A payment mined right at the offer's expiry can be indexed after offer.expire has run.
+    await tickUntil((tick) => tick.caughtUp, 'the indexer to catch up');
+    const deal = await createSignedDeal(db, chain);
+    const { blockNumber } = await fundDeal(chain, deal, await chain.newAccount());
+    await db.updateTable('deals').set({ status: 'expired' }).where('id', '=', deal.id).execute();
+
+    await tickUntil(
+      async () => (await dealRow(deal.id)).status === 'funded',
+      `DealFunded of block ${String(blockNumber)} over the expired offer`,
+    );
+    expect((await dealRow(deal.id)).funded_at).toBeInstanceOf(Date);
+  });
+
   it('keeps the cursor on the confirmed head and its hash', async () => {
     await tickUntil((tick) => tick.caughtUp, 'the indexer to catch up');
     await delay(1_100);
