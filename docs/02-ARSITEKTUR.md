@@ -261,6 +261,7 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 | 008 | Wasit hanya memilih 5 tingkat pembagian | Putusan lebih konsisten dan mudah dievaluasi; ditegakkan juga di kontrak |
 | 009 | SQL murni + dbmate untuk migrasi, Kysely untuk tipe TypeScript | Satu skema untuk dua bahasa, tanpa ORM yang memiliki skema |
 | 010 | Testnet + mIDR | Batasan regulasi (lihat [01-PRD.md](01-PRD.md)) |
+| 012 | Temuan Slither yang diterima | Dua false positive medium dibungkam di barisnya; CI gagal pada temuan medium baru |
 
 ## Struktur monorepo
 

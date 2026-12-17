@@ -92,7 +92,7 @@ Ini struktur sasaran dari [docs/02-ARSITEKTUR.md](docs/02-ARSITEKTUR.md#struktur
 - [docs/03-DESAIN-KONTRAK.md](docs/03-DESAIN-KONTRAK.md): state machine, transisi, EIP-712, invariant, interface Solidity
 - [docs/04-SKEMA-DATABASE.md](docs/04-SKEMA-DATABASE.md): tabel, siapa yang menulis apa, proyeksi event, query, migrasi
 - [docs/05-PROMPT-CLAUDE-CODE.md](docs/05-PROMPT-CLAUDE-CODE.md): prompt per fase
-- [docs/adr/](docs/adr/README.md): catatan keputusan arsitektur, ADR-001 sampai ADR-010
+- [docs/adr/](docs/adr/README.md): catatan keputusan arsitektur, ADR-001 sampai ADR-012 (ADR-011 dipesan untuk Fase 8)
 - [docs/PROGRESS.md](docs/PROGRESS.md): status dan checklist Fase 0 sampai Fase 8
 
 Aturan proyek dan konvensi kode ada di [CLAUDE.md](CLAUDE.md).
