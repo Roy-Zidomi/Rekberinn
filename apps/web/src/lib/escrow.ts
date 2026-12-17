@@ -28,25 +28,6 @@ const escrowWithTokenErrors = {
   ] as const satisfies Abi,
 } as const;
 
-/** IRekberinEscrow.State, by index. */
-export const ESCROW_STATES = [
-  'None',
-  'Funded',
-  'Shipped',
-  'Delivered',
-  'Disputed',
-  'Ruled',
-  'PanelReview',
-  'Released',
-  'Refunded',
-  'Resolved',
-] as const;
-export type EscrowState = (typeof ESCROW_STATES)[number];
-
-export function escrowState(index: number): EscrowState {
-  return ESCROW_STATES[index] ?? 'None';
-}
-
 /** What the seller receives of `amount` at a fee of `feeBps`, as the escrow computes it. */
 export function sellerProceeds(amount: bigint, feeBps: number): bigint {
   return amount - (amount * BigInt(feeBps)) / BigInt(BPS);

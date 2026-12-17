@@ -44,6 +44,8 @@ export function createWagmiConfig() {
             }),
           ],
     transports: { [targetChain.id]: http() },
+    // Anvil mines a block every second; Base Sepolia every two.
+    pollingInterval: targetChain.id === anvil.id ? 1_000 : 2_000,
     ssr: true,
   });
 }
