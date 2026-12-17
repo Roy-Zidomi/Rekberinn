@@ -32,10 +32,18 @@ jobs:
         run: forge fmt --check
 
       - name: Build
-        run: forge build --sizes
+        run: forge build
+
+      # EIP-170 and EIP-3860 limit what gets deployed, so only src/ is measured. Test helpers such
+      # as the invariant handler are larger and never deployed.
+      - name: Contract sizes
+        run: forge build --sizes src
 
       - name: Test
         run: forge test -vvv
+
+      - name: ABI is up to date
+        run: node ../packages/shared/scripts/export-abi.mjs --check
 
   typescript:
     name: TypeScript (lint, typecheck, test)
