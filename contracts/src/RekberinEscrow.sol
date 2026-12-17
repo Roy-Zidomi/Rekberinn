@@ -179,7 +179,8 @@ contract RekberinEscrow is IRekberinEscrow, AccessControl, Pausable, EIP712, Ree
         );
 
         // Interaction last. The escrow must receive exactly the offered amount: any difference means
-        // a fee-on-transfer or rebasing token, which would break solvency (ADR-011).
+        // a fee-on-transfer or rebasing token, which would break solvency. Slither's strict-equality
+        // warning is a false positive here (ADR-012).
         IERC20 token = IERC20(offer.token);
         uint256 balanceBefore = token.balanceOf(address(this));
         token.safeTransferFrom(msg.sender, address(this), offer.amount);
@@ -586,6 +587,9 @@ contract RekberinEscrow is IRekberinEscrow, AccessControl, Pausable, EIP712, Ree
         returns (address signer)
     {
         ECDSA.RecoverError err;
+        // The third value only details the error for OpenZeppelin's own messages; every failure
+        // becomes InvalidSignature (ADR-012).
+        // slither-disable-next-line unused-return
         (signer, err,) = ECDSA.tryRecoverCalldata(_hashTypedDataV4(structHash), signature);
         if (err != ECDSA.RecoverError.NoError || !hasRole(role, signer)) revert InvalidSignature();
     }
