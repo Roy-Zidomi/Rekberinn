@@ -13,9 +13,11 @@ import {
   rekberinDomain,
   rekberinEscrowAbi,
   rekberinTypedData,
+  type CourierCode,
   type DeliveryAttestationMessage,
   type OfferMessage,
 } from '@rekberin/shared';
+import { encrypt, trackingNumberAad } from '@rekberin/shared/crypto';
 import { toHex, zeroAddress, type Hex } from 'viem';
 
 import type { TestChain, TestWallet } from './chain.js';
@@ -141,9 +143,12 @@ export async function fundDeal(
   return { txHash, blockNumber };
 }
 
-/** Marks the deal shipped by its seller with a new tracking hash, and returns that hash. */
-export async function shipDeal(chain: TestChain, deal: SignedDeal): Promise<Hex> {
-  const trackingHash = toHex(randomBytes(32));
+/** Marks the deal shipped by its seller, with a new tracking hash by default, and returns it. */
+export async function shipDeal(
+  chain: TestChain,
+  deal: SignedDeal,
+  trackingHash: Hex = toHex(randomBytes(32)),
+): Promise<Hex> {
   await chain.confirm(
     await deal.seller.wallet.writeContract({
       address: chain.escrow,
@@ -191,6 +196,42 @@ export async function signAttestation(
     oracleSig: signature,
   };
   return { message, signature, args };
+}
+
+export interface ShipmentInput {
+  courierCode: CourierCode;
+  trackingNumber: string;
+  destinationCity?: string;
+  /** The `ENCRYPTION_KEY` the oracle under test decrypts with. */
+  encryptionKey: Uint8Array;
+}
+
+/**
+ * Stores the seller's resi as the API does, encrypted for the deal, and returns its tracking
+ * hash. Any unused bytes32 stands in for the API's HMAC: the oracle only compares the stored
+ * hash with the one on chain.
+ */
+export async function registerShipment(
+  db: Db,
+  deal: SignedDeal,
+  input: ShipmentInput,
+): Promise<Hex> {
+  const trackingHash = toHex(randomBytes(32));
+  await db
+    .insertInto('shipments')
+    .values({
+      deal_id: deal.id,
+      courier_code: input.courierCode,
+      tracking_number_enc: encrypt(
+        input.encryptionKey,
+        input.trackingNumber,
+        trackingNumberAad(deal.id),
+      ),
+      tracking_hash: hexToBytes(trackingHash),
+      destination_city: input.destinationCity ?? null,
+    })
+    .execute();
+  return trackingHash;
 }
 
 /** Ships the deal and has the oracle submit a delivered attestation itself. */
