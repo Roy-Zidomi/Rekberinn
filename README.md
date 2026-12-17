@@ -16,7 +16,7 @@ Lima komponen berbagi satu database PostgreSQL 16 + pgvector. Status dana selalu
 | Wasit    | `services/wasit` | Python, FastAPI, LangGraph: pemrosesan bukti, analisis sengketa, putusan bertanda tangan, skor risiko |
 | Kontrak  | `contracts/`     | Solidity, Foundry: `RekberinEscrow` (aturan dana) dan `MockIDR` (token uji, 2 desimal)                |
 
-Repo dikerjakan per fase. Fase 0 baru menyiapkan fondasi monorepo, tanpa fitur bisnis; status tiap fase ada di [docs/PROGRESS.md](docs/PROGRESS.md).
+Repo dikerjakan per fase; status tiap fase ada di [docs/PROGRESS.md](docs/PROGRESS.md). Sejak Fase 4, alur utama berjalan di lokal: penjual membuat tautan, pembeli membayar ke escrow, penjual mengisi resi, pembeli mengonfirmasi barang, dan penjual menarik saldo.
 
 ## Prasyarat
 
@@ -36,6 +36,7 @@ docker compose --env-file .env -f infra/docker-compose.yml up -d --wait
 pnpm install
 pnpm db:migrate
 pnpm db:codegen
+pnpm contracts:deploy
 pnpm check
 pnpm dev
 ```
@@ -43,22 +44,27 @@ pnpm dev
 - `.env` tidak pernah di-commit. Di lokal, kunci per peran memakai akun Anvil.
 - Docker Compose menjalankan Postgres 16 + pgvector, MinIO, Anvil, Mailpit, dan `grafana/otel-lgtm`; `--wait` menunggu sampai semuanya healthy. Bila ada port yang bentrok, ubah port host di `.env`.
 - `pnpm db:codegen` membaca database yang sudah dimigrasi, jadi jalankan setelah `pnpm db:migrate`.
+- `pnpm contracts:deploy` men-deploy mIDR dan escrow ke Anvil. Salin alamat `escrow` dan `midr` dari `contracts/deployments/31337.json` ke `ESCROW_ADDRESS` dan `MIDR_ADDRESS`; worker butuh keduanya.
+- Web berjalan di http://localhost:3000. Sambungkan wallet browser ke Anvil (chain ID 31337, RPC `http://localhost:8545`) dengan salah satu akun Anvil; di mode demo, tombol faucet memberi mIDR uji.
 - `pnpm check` harus hijau sebelum mulai bekerja.
 
 ## Perintah
 
-| Perintah               | Fungsi                                                                                                                |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`             | Web, API, dan worker dalam mode pengembangan                                                                          |
-| `pnpm check`           | Semua cek: format, lint, typecheck, dan test TypeScript; `forge fmt --check` dan `forge test`; ruff, mypy, dan pytest |
-| `pnpm lint`            | ESLint untuk semua paket TypeScript                                                                                   |
-| `pnpm typecheck`       | Pemeriksaan tipe TypeScript                                                                                           |
-| `pnpm test`            | Test TypeScript dengan Vitest                                                                                         |
-| `pnpm db:migrate`      | Menerapkan migrasi SQL di `db/migrations/` dengan dbmate                                                              |
-| `pnpm db:codegen`      | Membuat tipe database `packages/db` dengan kysely-codegen                                                             |
-| `pnpm contracts:build` | `forge build` untuk `contracts/`                                                                                      |
-| `pnpm contracts:test`  | `forge test` untuk `contracts/`                                                                                       |
-| `pnpm wasit:check`     | ruff, mypy, dan pytest untuk `services/wasit`                                                                         |
+| Perintah                | Fungsi                                                                                                                |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`              | Web, API, dan worker dalam mode pengembangan                                                                          |
+| `pnpm check`            | Semua cek: format, lint, typecheck, dan test TypeScript; `forge fmt --check` dan `forge test`; ruff, mypy, dan pytest |
+| `pnpm lint`             | ESLint untuk semua paket TypeScript                                                                                   |
+| `pnpm typecheck`        | Pemeriksaan tipe TypeScript                                                                                           |
+| `pnpm test`             | Test TypeScript dengan Vitest                                                                                         |
+| `pnpm test:int`         | Integration test terhadap Postgres, MinIO, Anvil, dan Mailpit dari Docker Compose                                     |
+| `pnpm test:e2e`         | Playwright e2e alur utama dengan Anvil, API, worker, dan web milik test sendiri                                       |
+| `pnpm db:migrate`       | Menerapkan migrasi SQL di `db/migrations/` dengan dbmate                                                              |
+| `pnpm db:codegen`       | Membuat tipe database `packages/db` dengan kysely-codegen                                                             |
+| `pnpm contracts:build`  | `forge build` untuk `contracts/`                                                                                      |
+| `pnpm contracts:test`   | `forge test` untuk `contracts/`                                                                                       |
+| `pnpm contracts:deploy` | Deploy mIDR dan escrow ke chain di `.env`, lalu tulis `contracts/deployments/{chainId}.json`                          |
+| `pnpm wasit:check`      | ruff, mypy, dan pytest untuk `services/wasit`                                                                         |
 
 Windows dengan Smart App Control: jalankan pnpm, forge dan uv dari WSL; Docker Compose bisa dijalankan dari Windows.
 

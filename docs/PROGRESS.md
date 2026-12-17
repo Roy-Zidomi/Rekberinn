@@ -10,7 +10,7 @@ Cara memperbarui: di akhir setiap fase, centang butir yang selesai, isi status d
 | Fase 1 — Smart contract | Selesai | 2026-12-17 |
 | Fase 2 — Database + API inti | Selesai | 2026-12-17 |
 | Fase 3 — Worker inti | Selesai | 2026-12-17 |
-| Fase 4 — Web | Belum mulai | - |
+| Fase 4 — Web | Selesai | 2026-12-17 |
 | Fase 5 — Oracle + keeper | Belum mulai | - |
 | Fase 6 — Sengketa + Wasit | Belum mulai | - |
 | Fase 7 — Kualitas | Belum mulai | - |
@@ -124,22 +124,34 @@ Hasil: buat tautan, bayar, kirim, konfirmasi, tarik saldo. Commit: `feat(web): d
 
 ### Pekerjaan
 
-- [ ] Login SIWE; konfigurasi chain Anvil dan Base Sepolia; tombol faucet mIDR di mode demo
-- [ ] Penjual: form buat tautan (foto, harga dalam rupiah, kategori, jendela waktu), tanda tangan `Offer`, halaman bagikan tautan
-- [ ] Pembeli: halaman `/d/[code]` dengan ringkasan terms, tempat skor risiko, `approve` + `fund`, dan status langkah demi langkah
-- [ ] Penjual: input kurir + resi → API → tx `markShipped`
-- [ ] Pembeli: tombol "Barang sesuai" (`release`) dan "Batalkan" (`cancelUnshipped`) setelah jendela kirim lewat; penjual: `refund` sukarela
-- [ ] Dashboard "Transaksi saya" dan halaman saldo dengan `withdraw`
-- [ ] Format rupiah konsisten (Rp6.500.000); konversi unit mIDR hanya lewat satu util
+- [x] Login SIWE; konfigurasi chain Anvil dan Base Sepolia; tombol faucet mIDR di mode demo
+- [x] Penjual: form buat tautan (foto, harga dalam rupiah, kategori, jendela waktu), tanda tangan `Offer`, halaman bagikan tautan
+- [x] Pembeli: halaman `/d/[code]` dengan ringkasan terms, tempat skor risiko, `approve` + `fund`, dan status langkah demi langkah
+- [x] Penjual: input kurir + resi → API → tx `markShipped`
+- [x] Pembeli: tombol "Barang sesuai" (`release`) dan "Batalkan" (`cancelUnshipped`) setelah jendela kirim lewat; penjual: `refund` sukarela
+- [x] Dashboard "Transaksi saya" dan halaman saldo dengan `withdraw`
+- [x] Format rupiah konsisten (Rp6.500.000); konversi unit mIDR hanya lewat satu util
 
 ### Selesai bila
 
-- [ ] Playwright e2e dengan wallet uji (wagmi mock connector + akun Anvil) lolos dalam mode demo: buat tautan → bayar → kirim → release → withdraw
-- [ ] `pnpm check` hijau
+- [x] Playwright e2e dengan wallet uji (wagmi mock connector + akun Anvil) lolos dalam mode demo: buat tautan → bayar → kirim → release → withdraw (`pnpm test:e2e`: 1 test sekitar 17 detik, sekitar 35 detik termasuk menyalakan stack dan build web)
+- [x] `pnpm check` hijau
 
 ### Gate G2
 
-- [ ] Happy path end-to-end di lokal
+- [x] Happy path end-to-end di lokal
+
+### Catatan
+
+- Web memanggil API langsung di `API_ORIGIN` dengan cookie sesi dan header `x-csrf-token`. Konfigurasi publik disalin ke bundle saat build oleh `apps/web/next.config.ts` dan divalidasi zod di `apps/web/src/lib/config.ts`, jadi build demo Base Sepolia harus dibuat dengan env Base Sepolia.
+- Env baru: `API_ORIGIN`, `PUBLIC_RPC_URL`, dan `WEB_TEST_WALLET`. `RPC_URL` bisa berisi kunci penyedia, jadi browser hanya memakainya di Anvil; di Base Sepolia, `PUBLIC_RPC_URL` yang kosong berarti RPC publik chain.
+- Halaman transaksi membaca status dari chain lebih dulu (`getDeal` tiap 2 detik), baru proyeksi API. Batas waktu dan kedaluwarsa offer dibandingkan dengan waktu blok terbaru, bukan jam browser, karena kontrak memakai `block.timestamp` dan jam Anvil bisa dimajukan.
+- Form resi baru aktif setelah API mencatat status `funded`, karena pendaftaran resi butuh status itu dan indexer tertinggal sekitar 1–2 detik dari chain.
+- Konversi rupiah ↔ unit mIDR hanya lewat `packages/shared/src/money.ts` (`formatRupiah`, `parseRupiah`, `groupRupiahDigits`). Alamat tampil dalam bentuk checksum EIP-55, sesuai konvensi data di 02-ARSITEKTUR.md.
+- Wallet uji (connector `mock` wagmi) hanya ada di build dengan `WEB_TEST_WALLET=true`, dan aktif bila localStorage `rekberin.test-wallet` berisi alamat akun Anvil. Tanda tangan dan tx dikerjakan node Anvil lewat akun yang ter-unlock, jadi tidak ada kunci privat di browser maupun di repo.
+- `pnpm test:e2e` memakai stack sendiri (Anvil 8645, API 4100, web 3100, database `rekberin_test_e2e`, bucket `rekberin-test-e2e-media`), jadi data dan jam Anvil pengembangan tidak tersentuh. Job e2e di CI dibuat di Fase 7 (CI penuh).
+- Skor risiko baru berupa tempat di panel pembayaran; isinya dari Fase 7. Timeline pelacakan dan notifikasi "paket sampai" dan "dana cair" di UI menyusul di Fase 5; sampai oracle berjalan, transaksi demo tetap `shipped` sampai pembeli menekan "Barang sesuai".
+- Untuk Fase 8: cookie sesi `SameSite=Lax` hanya ikut di request satu situs, jadi web dan API demo harus berada di domain terdaftar yang sama (misalnya dua subdomain), atau API diproksikan lewat web.
 
 ## Fase 5 — Oracle + keeper (minggu 9–10)
 

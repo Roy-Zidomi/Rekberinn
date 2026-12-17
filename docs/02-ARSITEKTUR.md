@@ -217,6 +217,12 @@ ESCROW_START_BLOCK=0                # blok deploy escrow; indexer mulai dari sin
 MIDR_ADDRESS=
 CONFIRMATIONS=1
 
+# Web: nilai publik yang disalin ke bundle browser saat build; setelah diubah, build ulang atau
+# jalankan ulang pnpm dev. Web juga memakai CHAIN_ID, ESCROW_ADDRESS, MIDR_ADDRESS, dan DEMO_MODE.
+API_ORIGIN=http://localhost:4000    # asal API yang dipanggil browser
+PUBLIC_RPC_URL=                     # RPC untuk browser; kosong: RPC_URL di Anvil, RPC publik di Base Sepolia
+WEB_TEST_WALLET=false               # true hanya untuk build e2e: wallet uji dengan akun Anvil
+
 # Kunci per peran: akun Anvil di lokal, jangan pernah di-commit
 DEPLOYER_PRIVATE_KEY=
 RELAYER_PRIVATE_KEY=
