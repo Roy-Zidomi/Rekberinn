@@ -27,6 +27,9 @@ export const E2E = {
    */
   refundSeller: '0x14dc79964da2c08b23698b3d3cc7ca32193d9955',
   refundBuyer: '0x976ea74026e726554db657fa54763abd0c3a0aa9',
+  /** Anvil accounts #4 and #5 for the oracle's tracking, with notifications of their own. */
+  trackingSeller: '0x15d34aaf54267db7d7c367839aaf71a00a2c6a65',
+  trackingBuyer: '0x9965507d1a55bcc2695c58ba16fb37d819b0a4dc',
 } as const satisfies Record<string, string | number>;
 
 /** Demo parameters of contracts/script/Deploy.s.sol, in seconds and basis points. */

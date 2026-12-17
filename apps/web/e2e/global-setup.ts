@@ -2,8 +2,9 @@
  * Starts the e2e stack before the tests and returns its teardown. Needs Docker Compose (Postgres,
  * MinIO), Foundry on PATH and a built API and worker (`pnpm test:e2e` from the root builds them).
  *
- * Nothing here is written down: every secret and the relayer key are made for this run, and the
- * test wallets sign with Anvil's unlocked accounts over RPC. Service output goes to e2e/logs/.
+ * Nothing here is written down: every secret, the relayer key and the oracle key are made for this
+ * run, and the test wallets sign with Anvil's unlocked accounts over RPC. The oracle tracks resi
+ * with the demo courier. Service output goes to e2e/logs/.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -28,6 +29,7 @@ import {
   createWalletClient,
   http,
   parseEther,
+  type Address,
   type Hex,
 } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
@@ -142,8 +144,11 @@ function bytecodeOf(contract: 'MockIDR' | 'RekberinEscrow'): Hex {
   return artifact.bytecode.object;
 }
 
-/** Deploys mIDR then the escrow from Anvil's first account and allows mIDR in the escrow. */
-async function deployContracts(): Promise<{ startBlock: bigint }> {
+/**
+ * Deploys mIDR then the escrow from Anvil's first account, allows mIDR in the escrow and grants
+ * ORACLE_ROLE to the oracle key of this run, as contracts/script/Deploy.s.sol does.
+ */
+async function deployContracts(oracle: Address): Promise<{ startBlock: bigint }> {
   const transport = http(E2E.rpcUrl);
   const publicClient = createPublicClient({ chain: anvil, transport, pollingInterval: 250 });
   const wallet = createWalletClient({ account: E2E.deployer, chain: anvil, transport });
@@ -189,6 +194,19 @@ async function deployContracts(): Promise<{ startBlock: bigint }> {
       abi: rekberinEscrowAbi,
       functionName: 'setTokenAllowed',
       args: [E2E.midr, true],
+    }),
+  );
+  const oracleRole = await publicClient.readContract({
+    address: E2E.escrow,
+    abi: rekberinEscrowAbi,
+    functionName: 'ORACLE_ROLE',
+  });
+  await confirm(
+    await wallet.writeContract({
+      address: E2E.escrow,
+      abi: rekberinEscrowAbi,
+      functionName: 'grantRole',
+      args: [oracleRole, oracle],
     }),
   );
   return { startBlock: escrow.blockNumber };
@@ -258,7 +276,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const publicClient = createPublicClient({ chain: anvil, transport });
     const testClient = createTestClient({ chain: anvil, mode: 'anvil', transport });
     await waitUntil('anvil', chain, async () => (await publicClient.getChainId()) === anvil.id);
-    const { startBlock } = await deployContracts();
+    const oracleKey = generatePrivateKey();
+    const { startBlock } = await deployContracts(privateKeyToAccount(oracleKey).address);
 
     const databaseUrl = await createTestDatabase(required('DATABASE_URL'), E2E.database);
     await resetBucket();
@@ -304,6 +323,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
         ESCROW_START_BLOCK: startBlock.toString(),
         CONFIRMATIONS: '1',
         RELAYER_PRIVATE_KEY: relayerKey,
+        ORACLE_PRIVATE_KEY: oracleKey,
+        COURIER_PROVIDER: 'mock',
+        COURIER_API_KEY: '',
         SMTP_URL: '',
       },
     });
