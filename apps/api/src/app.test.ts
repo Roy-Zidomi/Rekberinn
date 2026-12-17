@@ -132,6 +132,13 @@ describe('API foundation', () => {
         '/auth/verify',
         '/auth/session',
         '/auth/logout',
+        '/deals',
+        '/deals/{id}',
+        '/deals/{id}/media',
+        '/deals/{id}/offer',
+        '/deals/{id}/offer-signature',
+        '/d/{code}',
+        '/me/deals',
       ]),
     );
     await request(app.getHttpServer()).get('/docs').expect(200);
