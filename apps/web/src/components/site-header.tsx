@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 
 import { MobileMenu } from '@/components/mobile-menu';
 import { NavLinks, NavList } from '@/components/nav-links';
+import { NotificationBell } from '@/components/notification-bell';
 import { WalletControl } from '@/components/wallet-control';
 
 export function SiteHeader() {
@@ -21,6 +22,7 @@ export function SiteHeader() {
           </Suspense>
         </nav>
         <div className="ml-auto flex items-center gap-1.5">
+          <NotificationBell />
           <WalletControl />
           <MobileMenu />
         </div>
