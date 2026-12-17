@@ -22,10 +22,14 @@
     "test": "vitest run",
     "abi": "node scripts/export-abi.mjs"
   },
+  "dependencies": {
+    "viem": "catalog:"
+  },
   "devDependencies": {
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "zod": "catalog:"
   }
 }
