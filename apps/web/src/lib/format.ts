@@ -1,0 +1,81 @@
+/**
+ * Display helpers for everything except money, which goes through `formatRupiah` and
+ * `parseRupiah` in @rekberin/shared only.
+ */
+
+/** `0x1234…abcd`. */
+export function shortAddress(address: string): string {
+  return `${address.slice(0, 6)}…${address.slice(-4)}`;
+}
+
+/** `0x12ab…ef90` for hashes and ids. */
+export function shortHash(hash: string): string {
+  return `${hash.slice(0, 6)}…${hash.slice(-4)}`;
+}
+
+const UNITS = [
+  { seconds: 86_400, label: 'hari' },
+  { seconds: 3_600, label: 'jam' },
+  { seconds: 60, label: 'menit' },
+  { seconds: 1, label: 'detik' },
+] as const;
+
+/**
+ * A window length in words, at most two units: 300 -> `5 menit`, 5400 -> `1 jam 30 menit`,
+ * 259200 -> `3 hari`.
+ */
+export function formatDuration(totalSeconds: number): string {
+  let rest = Math.max(0, Math.floor(totalSeconds));
+  const parts: string[] = [];
+  for (const unit of UNITS) {
+    const count = Math.floor(rest / unit.seconds);
+    rest -= count * unit.seconds;
+    if (count > 0) parts.push(`${String(count)} ${unit.label}`);
+    if (parts.length === 2) break;
+  }
+  return parts.length === 0 ? '0 detik' : parts.join(' ');
+}
+
+/** Time left in a compact form for countdowns: `4:05`, `1 jam 12 mnt`, `2 hari 3 jam`. */
+export function formatCountdown(totalSeconds: number): string {
+  const rest = Math.max(0, Math.floor(totalSeconds));
+  if (rest < 3_600) {
+    const minutes = Math.floor(rest / 60);
+    const seconds = rest % 60;
+    return `${String(minutes)}:${String(seconds).padStart(2, '0')}`;
+  }
+  if (rest < 86_400) {
+    return `${String(Math.floor(rest / 3_600))} jam ${String(Math.floor((rest % 3_600) / 60))} mnt`;
+  }
+  return `${String(Math.floor(rest / 86_400))} hari ${String(Math.floor((rest % 86_400) / 3_600))} jam`;
+}
+
+const DATE_TIME = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Asia/Jakarta',
+});
+
+const DATE = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'Asia/Jakarta',
+});
+
+/** `17 Des 10.42`, in Jakarta time. */
+export function formatDateTime(date: Date): string {
+  return DATE_TIME.format(date);
+}
+
+/** `17 Des 2026`. */
+export function formatDate(date: Date): string {
+  return DATE.format(date);
+}
+
+/** A Unix timestamp in seconds, as the escrow stores times, to a Date. */
+export function fromUnix(seconds: bigint | number): Date {
+  return new Date(Number(seconds) * 1000);
+}
