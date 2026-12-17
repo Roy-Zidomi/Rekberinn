@@ -9,9 +9,10 @@ import { DbModule } from './db/db.module.js';
 import { DealsModule } from './deals/deals.module.js';
 import { HealthController } from './health/health.controller.js';
 import { LoggingModule } from './logging/logging.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 
 @Module({
-  imports: [EnvModule, DbModule, LoggingModule, AuthModule, DealsModule],
+  imports: [EnvModule, DbModule, LoggingModule, AuthModule, DealsModule, NotificationsModule],
   controllers: [HealthController],
   providers: [
     { provide: APP_PIPE, useFactory: createValidationPipe },
