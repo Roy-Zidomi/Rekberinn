@@ -1,6 +1,11 @@
 'use client';
 
-import { COURIERS, registerShipmentSchema, type CourierCode } from '@rekberin/shared';
+import {
+  COURIERS,
+  DESTINATION_CITY_MAX_LENGTH,
+  registerShipmentSchema,
+  type CourierCode,
+} from '@rekberin/shared';
 import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import type { Address } from 'viem';
@@ -20,9 +25,10 @@ import { Step } from './panel';
 type Stage = 'idle' | 'register' | 'chain';
 
 /**
- * The seller enters the courier and tracking number (resi). The API stores the resi encrypted and
- * returns its hash, which `markShipped` records on chain. Sending the same resi again returns the
- * same hash, so a wallet refusal can simply be retried.
+ * The seller enters the courier, the tracking number (resi) and, if they like, the destination
+ * city on the label. The API stores the resi encrypted and returns its hash, which `markShipped`
+ * records on chain. Sending the same resi again returns the same hash, so a wallet refusal can
+ * simply be retried.
  */
 export function ShipForm({
   session,
@@ -41,21 +47,38 @@ export function ShipForm({
   const wagmiConfig = useConfig();
   const [courier, setCourier] = useState<CourierCode>(view.shipment?.courierCode ?? 'jne');
   const [trackingNumber, setTrackingNumber] = useState(view.shipment?.trackingNumber ?? '');
+  const [city, setCity] = useState(view.shipment?.destinationCity ?? '');
   const [fieldError, setFieldError] = useState<string | null>(null);
+  const [cityError, setCityError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>('idle');
 
   async function submit() {
-    const input = registerShipmentSchema.safeParse({ courierCode: courier, trackingNumber });
-    if (!input.success) {
-      setFieldError('Nomor resi 6 sampai 40 karakter: huruf, angka, atau tanda hubung');
-      return;
-    }
-    setFieldError(null);
+    const input = registerShipmentSchema.safeParse({
+      courierCode: courier,
+      trackingNumber,
+      destinationCity: city,
+    });
+    const failed = new Set(input.error?.issues.map((issue) => issue.path[0]));
+    setFieldError(
+      failed.has('trackingNumber')
+        ? 'Nomor resi 6 sampai 40 karakter: huruf, angka, atau tanda hubung'
+        : null,
+    );
+    setCityError(
+      failed.has('destinationCity')
+        ? `Paling banyak ${String(DESTINATION_CITY_MAX_LENGTH)} karakter: huruf, angka, spasi, dan . , ' ( ) / -`
+        : null,
+    );
+    if (!input.success) return;
     setError(null);
     try {
       setStage('register');
-      const { trackingHash } = await api.registerShipment(session, view.id, input.data);
+      const { destinationCity, ...parcel } = input.data;
+      const { trackingHash } = await api.registerShipment(session, view.id, {
+        ...parcel,
+        ...(destinationCity === null ? {} : { destinationCity }),
+      });
       setStage('chain');
       await markShipped(wagmiConfig, account, view.onchainDealId, trackingHash);
       await onShipped();
@@ -118,6 +141,25 @@ export function ShipForm({
           className="font-mono uppercase placeholder:normal-case"
           onChange={(event) => {
             setTrackingNumber(event.target.value);
+          }}
+        />
+      </Field>
+      <Field
+        label="Kota tujuan (opsional)"
+        htmlFor="destination-city"
+        error={cityError}
+        hint="Tulis seperti di label kurir. Oracle mencocokkannya dengan data kurir, dan pembeli melihatnya di halaman ini."
+      >
+        <Input
+          id="destination-city"
+          value={city}
+          autoComplete="off"
+          placeholder="Kota Bandung"
+          maxLength={DESTINATION_CITY_MAX_LENGTH}
+          disabled={stage !== 'idle'}
+          aria-invalid={cityError !== null || undefined}
+          onChange={(event) => {
+            setCity(event.target.value);
           }}
         />
       </Field>

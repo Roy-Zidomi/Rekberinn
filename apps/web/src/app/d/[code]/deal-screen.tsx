@@ -10,6 +10,7 @@ import { Notice } from '@/components/ui/notice';
 import { ApiError } from '@/lib/api';
 import type { PublicDealView } from '@/lib/api-schemas';
 import { useChainNow } from '@/lib/chain-clock';
+import { cx } from '@/lib/cx';
 import { useChainDeal } from '@/lib/deal-chain';
 import { usePublicDeal } from '@/lib/deal-queries';
 import { CATEGORY_LABEL, routeSteps, STATUS_LABEL, STATUS_TONE } from '@/lib/deal-status';
@@ -28,6 +29,7 @@ import {
 } from '@/lib/format';
 
 import { DealActions } from './deal-actions';
+import { TrackingTimeline, type TrackingPhase } from './tracking-timeline';
 
 export function DealScreenSkeleton() {
   return (
@@ -133,6 +135,9 @@ function DealLoaded({ view }: { view: PublicDealView }) {
             value: `${courierName(view.shipment.courierCode)} · ${view.shipment.trackingNumber}`,
             mono: true,
           },
+          ...(view.shipment.destinationCity === null
+            ? []
+            : [{ label: 'Kota tujuan', value: view.shipment.destinationCity }]),
         ]),
     {
       label: 'Biaya',
@@ -140,6 +145,18 @@ function DealLoaded({ view }: { view: PublicDealView }) {
     },
     { label: 'Hash syarat', value: shortHash(view.termsHash), mono: true },
   ];
+
+  // Tracking starts once the escrow records the shipment; the parties see it, no one else.
+  const tracked =
+    view.shipment !== null && view.shipment.status !== 'registered' ? view.shipment : null;
+  // The escrow sets deliveredAt only for a Delivered attestation, and the page reads the chain
+  // before the indexer catches up, so both sources count.
+  const trackingPhase: TrackingPhase =
+    tracked?.status === 'delivered' || (onchain !== null && onchain.deliveredAt > 0n)
+      ? 'delivered'
+      : status === 'shipped'
+        ? 'tracking'
+        : 'stopped';
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
@@ -159,7 +176,12 @@ function DealLoaded({ view }: { view: PublicDealView }) {
         media={<PhotoGallery photos={view.photos} title={view.title} />}
       />
 
-      <aside className="flex flex-col gap-4 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+      <aside
+        className={cx(
+          'flex flex-col gap-4 lg:sticky lg:top-20 lg:col-start-2 lg:row-start-1',
+          tracked === null ? 'lg:row-span-2' : 'lg:row-span-3',
+        )}
+      >
         <DealActions
           view={view}
           status={status}
@@ -184,9 +206,20 @@ function DealLoaded({ view }: { view: PublicDealView }) {
         </section>
       </aside>
 
+      {tracked === null ? null : (
+        <TrackingTimeline
+          shipment={tracked}
+          phase={trackingPhase}
+          className="lg:col-start-1 lg:row-start-2"
+        />
+      )}
+
       <section
         aria-labelledby="description-title"
-        className="rounded-card border border-line bg-card px-5 py-5 sm:px-6 lg:col-start-1 lg:row-start-2"
+        className={cx(
+          'rounded-card border border-line bg-card px-5 py-5 sm:px-6 lg:col-start-1',
+          tracked === null ? 'lg:row-start-2' : 'lg:row-start-3',
+        )}
       >
         <h2 id="description-title" className="text-sm font-medium text-ink">
           Deskripsi dari penjual
