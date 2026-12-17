@@ -55,7 +55,7 @@ export function RouteTracker({ steps }: { steps: RouteStep[] }) {
               {step.label}
               <span className="sr-only">, {STATE_TEXT[step.state]}</span>
             </span>
-            <span className="mt-0.5 min-h-4 font-mono text-[11px] leading-4 text-ink-mute">
+            <span className="mt-0.5 min-h-4 whitespace-pre-line font-mono text-[11px] leading-4 text-ink-mute">
               {step.time ?? ''}
             </span>
           </li>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatBps, formatCountdown, formatDuration, shortAddress } from './format';
+import { formatBps, formatCountdown, formatDuration, formatStamp, shortAddress } from './format';
 
 describe('formatDuration', () => {
   it('names windows in at most two units', () => {
@@ -28,6 +28,10 @@ describe('shortAddress', () => {
   it('keeps the start and the end of an address', () => {
     expect(shortAddress('0x8f3c2b1a00000000000000000000000000a21d')).toBe('0x8f3c…a21d');
   });
+
+  it('writes a checksummed address in lowercase, as the API does', () => {
+    expect(shortAddress('0xa0Ee7A142d267C1f36714E4a8F75612F20a79720')).toBe('0xa0ee…9720');
+  });
 });
 
 describe('formatBps', () => {
@@ -35,5 +39,11 @@ describe('formatBps', () => {
     expect(formatBps(100)).toBe('1%');
     expect(formatBps(150)).toBe('1,5%');
     expect(formatBps(0)).toBe('0%');
+  });
+});
+
+describe('formatStamp', () => {
+  it('puts the day over the time, in Jakarta time', () => {
+    expect(formatStamp(new Date('2026-12-17T11:37:00Z'))).toBe('17 Des\n18.37');
   });
 });

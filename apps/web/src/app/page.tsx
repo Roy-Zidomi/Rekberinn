@@ -13,7 +13,7 @@ function PreviewReceipt() {
       status={{ tone: 'live', label: 'Dikirim' }}
       title="iPhone 13 128GB, baterai 89%"
       amount={650_000_000n}
-      steps={routeSteps('shipped', { funded: '12 Des 10.42', shipped: '12 Des 15.08' })}
+      steps={routeSteps('shipped', { funded: '12 Des\n10.42', shipped: '12 Des\n15.08' })}
       lines={[
         { label: 'Penjual', value: '0x8f3c…a21d', mono: true },
         { label: 'Kurir', value: 'JNE · CGK2104458812', mono: true },

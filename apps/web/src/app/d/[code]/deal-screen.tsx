@@ -21,6 +21,7 @@ import {
   formatDate,
   formatDateTime,
   formatDuration,
+  formatStamp,
   fromUnix,
   shortAddress,
   shortHash,
@@ -65,7 +66,7 @@ export function DealScreen({ code }: { code: string }) {
 }
 
 function stamp(seconds: bigint): string | undefined {
-  return seconds > 0n ? formatDateTime(fromUnix(seconds)) : undefined;
+  return seconds > 0n ? formatStamp(fromUnix(seconds)) : undefined;
 }
 
 function DealLoaded({ view }: { view: PublicDealView }) {

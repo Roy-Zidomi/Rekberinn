@@ -3,9 +3,10 @@
  * `parseRupiah` in @rekberin/shared only.
  */
 
-/** `0x1234…abcd`. */
+/** `0x1234…abcd`, in lowercase as the API returns addresses. */
 export function shortAddress(address: string): string {
-  return `${address.slice(0, 6)}…${address.slice(-4)}`;
+  const lower = address.toLowerCase();
+  return `${lower.slice(0, 6)}…${lower.slice(-4)}`;
 }
 
 /** `0x12ab…ef90` for hashes and ids. */
@@ -65,9 +66,26 @@ const DATE = new Intl.DateTimeFormat('id-ID', {
   timeZone: 'Asia/Jakarta',
 });
 
-/** `17 Des 10.42`, in Jakarta time. */
+/** `17 Des, 10.42`, in Jakarta time. */
 export function formatDateTime(date: Date): string {
   return DATE_TIME.format(date);
+}
+
+const DAY_MONTH = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'Asia/Jakarta',
+});
+
+const TIME = new Intl.DateTimeFormat('id-ID', {
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Asia/Jakarta',
+});
+
+/** `17 Des` over `18.37`: a stop of the route, on two lines that fit a narrow column. */
+export function formatStamp(date: Date): string {
+  return `${DAY_MONTH.format(date)}\n${TIME.format(date)}`;
 }
 
 /** `17 Des 2026`. */
