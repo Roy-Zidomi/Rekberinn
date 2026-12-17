@@ -39,6 +39,8 @@ export interface DealTimeParams {
   offerTtl: number;
   /** How long both parties may upload evidence once a dispute opens, in seconds (off-chain). */
   evidenceWindow: number;
+  /** Pause between two courier checks of a shipped parcel by the oracle, in seconds. */
+  trackingInterval: number;
 }
 
 const MINUTE = 60;
@@ -56,6 +58,7 @@ export const DEAL_TIME_PARAMS = {
     maxWindow: 30 * DAY,
     offerTtl: HOUR,
     evidenceWindow: 3 * MINUTE,
+    trackingInterval: 15,
   },
   production: {
     defaultWindows: { ship: 3 * DAY, delivery: 14 * DAY, inspection: 2 * DAY },
@@ -63,6 +66,7 @@ export const DEAL_TIME_PARAMS = {
     maxWindow: 30 * DAY,
     offerTtl: 7 * DAY,
     evidenceWindow: DAY,
+    trackingInterval: 30 * MINUTE,
   },
 } as const satisfies Record<'demo' | 'production', DealTimeParams>;
 
