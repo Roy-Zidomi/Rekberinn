@@ -6,6 +6,7 @@ import {
   decodeBase64Key,
   decrypt,
   decryptString,
+  emailAad,
   emailHmac,
   encrypt,
   hmacSha256,
@@ -125,6 +126,13 @@ describe('HMAC-SHA256', () => {
 
     expect(emailHmac(key, 'rina@example.com').toString('hex')).toBe(expected);
     expect(emailHmac(key, '  Rina@Example.COM ').toString('hex')).toBe(expected);
+  });
+
+  it('binds an encrypted email to its user', () => {
+    const payload = encrypt(key, 'rina@example.com', emailAad('user-1'));
+    expect(emailAad('user-1')).toBe('users.email:user-1');
+    expect(decryptString(key, payload, emailAad('user-1'))).toBe('rina@example.com');
+    expect(() => decryptString(key, payload, emailAad('user-2'))).toThrow();
   });
 
   it('computes SHA-256', () => {

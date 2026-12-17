@@ -124,6 +124,14 @@ export function trackingHash(key: Uint8Array, courierCode: string, trackingNumbe
   return bytesToHex(hmacSha256(key, message));
 }
 
+/**
+ * AAD of `users.email_enc`: binds the ciphertext to its user, so an email copied to another row
+ * no longer decrypts. Whoever writes the column and the notifier that reads it use this one string.
+ */
+export function emailAad(userId: string): string {
+  return `users.email:${userId}`;
+}
+
 /** Lookup key for `users.email_hmac`: HMAC-SHA256 of the trimmed, lowercase email. */
 export function emailHmac(key: Uint8Array, email: string): Buffer {
   return hmacSha256(key, email.trim().toLowerCase());
