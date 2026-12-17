@@ -6,6 +6,7 @@ import { parseEnv } from './env.js';
 
 // Made up at run time, so no key is written down.
 const relayerKey = `0x${randomBytes(32).toString('hex')}`;
+const oracleKey = `0x${randomBytes(32).toString('hex')}`;
 const encryptionKey = randomBytes(32).toString('base64');
 
 const REQUIRED = {
@@ -30,6 +31,7 @@ describe('parseEnv', () => {
       ESCROW_START_BLOCK: 0n,
       CONFIRMATIONS: 1,
       RELAYER_PRIVATE_KEY: relayerKey,
+      COURIER_PROVIDER: 'mock',
       SMTP_FROM: 'Rekberin <noreply@rekberin.local>',
     });
   });
@@ -42,10 +44,49 @@ describe('parseEnv', () => {
       ESCROW_START_BLOCK: '',
       ENCRYPTION_KEY: '',
       SMTP_URL: '',
+      ORACLE_PRIVATE_KEY: '',
+      COURIER_PROVIDER: '',
+      COURIER_API_KEY: '',
     });
     expect(env).toMatchObject({ DEMO_MODE: false, CONFIRMATIONS: 1, ESCROW_START_BLOCK: 0n });
     expect(env.ENCRYPTION_KEY).toBeUndefined();
     expect(env.SMTP_URL).toBeUndefined();
+    expect(env.ORACLE_PRIVATE_KEY).toBeUndefined();
+    expect(env.COURIER_PROVIDER).toBe('mock');
+  });
+
+  it('reads the oracle settings', () => {
+    const env = parseEnv({
+      ...REQUIRED,
+      ORACLE_PRIVATE_KEY: oracleKey,
+      ENCRYPTION_KEY: encryptionKey,
+      COURIER_PROVIDER: 'binderbyte',
+      COURIER_API_KEY: 'courier-key',
+    });
+    expect(env).toMatchObject({
+      ORACLE_PRIVATE_KEY: oracleKey,
+      COURIER_PROVIDER: 'binderbyte',
+      COURIER_API_KEY: 'courier-key',
+    });
+  });
+
+  it('needs the encryption key with an oracle key, and an API key for Binderbyte', () => {
+    const error = (() => {
+      try {
+        parseEnv({ ...REQUIRED, ORACLE_PRIVATE_KEY: oracleKey, COURIER_PROVIDER: 'binderbyte' });
+      } catch (caught) {
+        return caught as Error;
+      }
+      throw new Error('Expected parseEnv to fail');
+    })();
+    expect(error.message).toMatch(/ENCRYPTION_KEY is required with ORACLE_PRIVATE_KEY/);
+    expect(error.message).toMatch(/COURIER_API_KEY is required with COURIER_PROVIDER=binderbyte/);
+    expect(error.message).not.toContain(oracleKey);
+    expect(() => parseEnv({ ...REQUIRED, COURIER_PROVIDER: 'fedex' })).toThrow(/COURIER_PROVIDER/);
+    // Without an oracle key nothing is tracked, so neither is needed.
+    expect(
+      parseEnv({ ...REQUIRED, COURIER_PROVIDER: 'binderbyte' }).COURIER_API_KEY,
+    ).toBeUndefined();
   });
 
   it('reads the chain, email and demo settings', () => {
