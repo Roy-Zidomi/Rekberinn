@@ -31,7 +31,7 @@ describe('SIWE auth', () => {
   let db: Db;
 
   beforeAll(async () => {
-    app = await createTestApp(testEnv({ DATABASE_URL: inject('databaseUrl') }));
+    app = await createTestApp(testEnv(inject('apiEnv')));
     db = app.get<Db>(DB);
   });
 
