@@ -65,10 +65,25 @@ const photoSchema = z.object({
   url: z.url(),
 });
 
+const shipmentEventSchema = z.object({
+  occurredAt: timestamp,
+  /** The courier's own words. */
+  description: z.string(),
+  location: z.string().nullable(),
+});
+export type ShipmentEvent = z.output<typeof shipmentEventSchema>;
+
 const shipmentSchema = z.object({
   courierCode: z.enum(COURIER_CODES),
   trackingNumber: z.string(),
   status: z.enum(['registered', 'in_transit', 'delivered', 'invalid']),
+  /** The city the seller entered with the resi. */
+  destinationCity: z.string().nullable(),
+  /** When the oracle last asked the courier. */
+  lastCheckedAt: timestamp.nullable(),
+  deliveredAt: timestamp.nullable(),
+  /** The courier's history, oldest first. */
+  events: z.array(shipmentEventSchema),
 });
 export type ShipmentView = z.output<typeof shipmentSchema>;
 
@@ -142,6 +157,31 @@ export const myDealsResponseSchema = z.object({
   ),
 });
 export type MyDeal = z.output<typeof myDealsResponseSchema>['deals'][number];
+
+export const notificationsResponseSchema = z.object({
+  notifications: z.array(
+    z.object({
+      id: z.uuid(),
+      template: z.string(),
+      title: z.string(),
+      body: z.string(),
+      dealId: z.uuid().nullable(),
+      /** A deal page of this app, e.g. `/d/K7Q2M9XA`; nothing else is followed. */
+      path: z
+        .string()
+        .regex(/^\/d\/[A-Za-z0-9]+$/)
+        .nullable(),
+      createdAt: timestamp,
+      readAt: timestamp.nullable(),
+    }),
+  ),
+  unreadCount: z.number().int().min(0),
+});
+export type AppNotification = z.output<typeof notificationsResponseSchema>['notifications'][number];
+
+export const markNotificationsReadResponseSchema = z.object({
+  unreadCount: z.number().int().min(0),
+});
 
 export const errorBodySchema = z.object({
   error: z.object({

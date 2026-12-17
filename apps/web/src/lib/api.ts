@@ -14,8 +14,10 @@ import {
   addPhotoResponseSchema,
   dealViewSchema,
   errorBodySchema,
+  markNotificationsReadResponseSchema,
   myDealsResponseSchema,
   nonceSchema,
+  notificationsResponseSchema,
   offerResponseSchema,
   publicDealViewSchema,
   registerShipmentResponseSchema,
@@ -147,5 +149,19 @@ export const api = {
 
   myDeals(role?: 'seller' | 'buyer') {
     return request(`/me/deals${role === undefined ? '' : `?role=${role}`}`, myDealsResponseSchema);
+  },
+
+  /** The signed-in user's in-app notifications, newest first, with the unread count. */
+  notifications(limit = 20) {
+    return request(`/me/notifications?limit=${String(limit)}`, notificationsResponseSchema);
+  },
+
+  /** Marks the given notifications read, or every unread one. */
+  markNotificationsRead(session: Session, ids?: string[]) {
+    return request('/me/notifications/read', markNotificationsReadResponseSchema, {
+      method: 'POST',
+      body: ids === undefined ? {} : { ids },
+      csrfToken: session.csrfToken,
+    });
   },
 };
