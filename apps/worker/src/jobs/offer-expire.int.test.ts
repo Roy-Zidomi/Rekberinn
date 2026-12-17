@@ -1,9 +1,12 @@
 import { randomBytes } from 'node:crypto';
 
-import { createDb, sql, type Db, type DealStatus } from '@rekberin/db';
+import { createDb, enqueueJob, sql, type Db, type DealStatus } from '@rekberin/db';
+import { offerExpireIdempotencyKey } from '@rekberin/shared';
+import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
-import { expireOffer, OfferNotDueError } from './offer-expire.js';
+import { JobRunner } from '../runner/runner.js';
+import { expireOffer, offerExpireQueue, OfferNotDueError } from './offer-expire.js';
 
 describe('offer.expire', () => {
   let db: Db;
@@ -88,5 +91,26 @@ describe('offer.expire', () => {
 
     await expect(expireOffer(db, { dealId })).resolves.toBe('unchanged');
     expect(await statusOf(dealId)).toBe(status);
+  });
+
+  it('runs from the jobs table through the runner', async () => {
+    const dealId = await insertDeal(-1);
+    const { id } = await enqueueJob(db, {
+      queue: 'offer.expire',
+      payload: { dealId },
+      idempotencyKey: offerExpireIdempotencyKey(dealId),
+    });
+    const runner = new JobRunner(db, pino({ level: 'silent' }), {
+      queues: [offerExpireQueue(db)],
+    });
+
+    await expect(runner.runNext('offer.expire')).resolves.toMatchObject({ id });
+    expect(await statusOf(dealId)).toBe('expired');
+    const job = await db
+      .selectFrom('jobs')
+      .select(['status', 'attempts'])
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+    expect(job).toEqual({ status: 'succeeded', attempts: 1 });
   });
 });

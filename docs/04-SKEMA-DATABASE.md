@@ -118,10 +118,15 @@ SET status     = CASE WHEN attempts >= max_attempts THEN 'dead'::job_status ELSE
 WHERE id = $1;
 ```
 
-**Kembalikan job yang macet** (dijalankan keeper tiap menit):
+**Kembalikan job yang macet** (dijalankan keeper tiap menit; job yang sudah memakai semua percobaannya menjadi `dead`, agar job yang selalu mematikan worker tidak berputar selamanya):
 
 ```sql
-UPDATE jobs SET status = 'queued', locked_by = NULL, locked_at = NULL
+UPDATE jobs
+SET status      = CASE WHEN attempts >= max_attempts THEN 'dead'::job_status ELSE 'queued'::job_status END,
+    finished_at = CASE WHEN attempts >= max_attempts THEN now() END,
+    last_error  = 'Lock expired: running for more than 300 seconds',
+    locked_by   = NULL,
+    locked_at   = NULL
 WHERE status = 'running' AND locked_at < now() - interval '5 minutes';
 ```
 

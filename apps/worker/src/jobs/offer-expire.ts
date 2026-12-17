@@ -1,5 +1,7 @@
 import { sql, type Db } from '@rekberin/db';
-import type { OfferExpirePayload } from '@rekberin/shared';
+import { offerExpirePayloadSchema, type OfferExpirePayload } from '@rekberin/shared';
+
+import { defineQueue, type RegisteredQueue } from '../runner/runner.js';
 
 export type OfferExpireOutcome = 'expired' | 'unchanged';
 
@@ -44,4 +46,17 @@ export async function expireOffer(
     throw new OfferNotDueError(payload.dealId, deal.offer_expires_at);
   }
   return 'unchanged';
+}
+
+/** The `offer.expire` queue. An early run fails with {@link OfferNotDueError} and is retried. */
+export function offerExpireQueue(db: Db): RegisteredQueue {
+  return defineQueue({
+    queue: 'offer.expire',
+    schema: offerExpirePayloadSchema,
+    concurrency: 2,
+    handle: async (payload, context) => {
+      const outcome = await expireOffer(db, payload);
+      context.logger.info({ dealId: payload.dealId, outcome }, 'offer expiry checked');
+    },
+  });
 }
