@@ -17,25 +17,42 @@ interface WalletGateProps {
   purpose: string;
   /** Rendered once a wallet is connected on the right chain and signed in. */
   children: (session: Session) => ReactNode;
+  /** Without its own card, for a place that already is one. */
+  plain?: boolean;
 }
 
 /** The one step still missing before an action: connect, switch network, or sign in. */
-export function WalletGate({ purpose, children }: WalletGateProps) {
+export function WalletGate({ purpose, children, plain = false }: WalletGateProps) {
   const { address, status, chainId } = useConnection();
   const { activeSession, loading } = useSession();
 
   if (status === 'reconnecting' || loading) {
-    return <div aria-hidden className="h-40 rounded-card border border-line bg-card" />;
+    return (
+      <div
+        aria-hidden
+        className={
+          plain ? 'h-32 rounded-control bg-raised' : 'h-40 rounded-card border border-line bg-card'
+        }
+      />
+    );
   }
   if (status === 'connected' && chainId === targetChain.id && activeSession !== null) {
     return children(activeSession);
   }
   return (
-    <section className="max-w-lg rounded-card border border-line bg-card p-5 shadow-card sm:p-6">
-      <div className="flex size-10 items-center justify-center rounded-control bg-raised">
-        <Wallet aria-hidden className="size-[18px] text-ink-soft" strokeWidth={1.5} />
-      </div>
-      <h2 className="mt-4 text-lg font-medium text-ink">Masuk dengan wallet</h2>
+    <section
+      className={
+        plain
+          ? undefined
+          : 'max-w-lg rounded-card border border-line bg-card p-5 shadow-card sm:p-6'
+      }
+    >
+      {plain ? null : (
+        <div className="mb-4 flex size-10 items-center justify-center rounded-control bg-raised">
+          <Wallet aria-hidden className="size-[18px] text-ink-soft" strokeWidth={1.5} />
+        </div>
+      )}
+      <h2 className="text-lg font-medium text-ink">Masuk dengan wallet</h2>
       <p className="mt-1 text-sm text-ink-soft">
         Untuk {purpose}, hubungkan wallet lalu tanda tangani pesan masuk. Tidak ada biaya gas untuk
         masuk.
