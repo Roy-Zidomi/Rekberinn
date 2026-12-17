@@ -1,6 +1,6 @@
 # 04 — Skema database Rekberin
 
-Satu database PostgreSQL 16 + pgvector menyimpan data off-chain, proyeksi status on-chain, antrean job, dan embedding kebijakan dalam 23 tabel. Migrasinya (di bagian akhir file ini) sudah diuji di PostgreSQL 16.15 + pgvector 0.6.0: up → down → up bersih, dan 22 uji constraint menolak data yang salah.
+Satu database PostgreSQL 16 + pgvector menyimpan data off-chain, proyeksi status on-chain, antrean job, dan embedding kebijakan dalam 23 tabel. Migrasi awalnya (di bagian akhir file ini, diikuti migrasi lanjutan) sudah diuji di PostgreSQL 16.15 + pgvector 0.6.0: up → down → up bersih, dan 22 uji constraint menolak data yang salah.
 
 ```mermaid
 erDiagram
@@ -125,13 +125,18 @@ UPDATE jobs SET status = 'queued', locked_by = NULL, locked_at = NULL
 WHERE status = 'running' AND locked_at < now() - interval '5 minutes';
 ```
 
-**Simpan event secara idempoten:**
+**Simpan event secara idempoten** (baris aktif tidak berubah; baris yang ditandai `removed` oleh reorg dihidupkan lagi bila tx yang sama ditambang ulang, lalu diproyeksikan ulang):
 
 ```sql
-INSERT INTO chain_events (chain_id, contract_address, block_number, block_hash, tx_hash, log_index,
-                          event_name, onchain_deal_id, args)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-ON CONFLICT (chain_id, tx_hash, log_index) DO NOTHING;
+INSERT INTO chain_events (chain_id, contract_address, block_number, block_hash, block_timestamp,
+                          tx_hash, log_index, event_name, onchain_deal_id, args)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+ON CONFLICT (chain_id, tx_hash, log_index) DO UPDATE
+SET contract_address = EXCLUDED.contract_address, block_number = EXCLUDED.block_number,
+    block_hash = EXCLUDED.block_hash, block_timestamp = EXCLUDED.block_timestamp,
+    event_name = EXCLUDED.event_name, onchain_deal_id = EXCLUDED.onchain_deal_id,
+    args = EXCLUDED.args, removed = false, applied_at = NULL
+WHERE chain_events.removed;
 ```
 
 **Rollback reorg** (lalu proyeksikan ulang setiap deal yang dikembalikan dari event yang tersisa):
@@ -142,12 +147,12 @@ WHERE chain_id = $1 AND block_number >= $2 AND NOT removed
 RETURNING onchain_deal_id;
 ```
 
-**Keeper: inspeksi yang sudah habis:**
+**Keeper: inspeksi yang sudah habis** (`$1` adalah waktu blok terbaru, bukan `now()`: kontrak membandingkan dengan `block.timestamp`, dan waktu Anvil bisa dimajukan):
 
 ```sql
 SELECT id, onchain_deal_id FROM deals
 WHERE status = 'delivered'
-  AND delivered_at + make_interval(secs => inspection_window_sec) <= now();
+  AND delivered_at + make_interval(secs => inspection_window_sec) <= $1;
 ```
 
 **Wasit: 5 pasal kebijakan paling relevan:**
@@ -678,4 +683,26 @@ DROP TYPE IF EXISTS
 DROP DOMAIN IF EXISTS eth_address, bytes32, uint256, bps;
 
 DROP EXTENSION IF EXISTS vector;
+```
+
+## Kode: `db/migrations/20261217000001_indexer_relayer.sql`
+
+Migrasi kedua (fase 3) menambah dua kolom untuk worker: waktu blok setiap event, agar proyeksi ulang setelah reorg tidak perlu memanggil RPC, dan hash lama tx yang gas-nya dinaikkan relayer.
+
+```sql
+-- migrate:up
+
+-- Block time of each event. The projection fills deals.funded_at and the other *_at columns from
+-- it, so re-projecting a deal after a reorg needs no RPC call. The indexer did not exist before
+-- this migration, so the table is still empty and the column can be NOT NULL right away.
+ALTER TABLE chain_events ADD COLUMN block_timestamp timestamptz NOT NULL;
+
+-- Earlier hashes of a chain_txs row whose gas the relayer bumped. A replacement reuses the nonce,
+-- so whichever of these transactions is mined settles the row.
+ALTER TABLE chain_txs ADD COLUMN replaced_tx_hashes bytea[] NOT NULL DEFAULT '{}';
+
+-- migrate:down
+
+ALTER TABLE chain_txs DROP COLUMN replaced_tx_hashes;
+ALTER TABLE chain_events DROP COLUMN block_timestamp;
 ```

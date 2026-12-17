@@ -5,6 +5,14 @@
 
 import type { ColumnType } from "kysely";
 
+export type ArrayType<T> = ArrayTypeImpl<T> extends (infer U)[]
+  ? U[]
+  : ArrayTypeImpl<T>;
+
+export type ArrayTypeImpl<T> = T extends ColumnType<infer S, infer I, infer U>
+  ? ColumnType<S[], I[], U[]>
+  : T[];
+
 export type ChainTxKind = "delivery_attestation" | "finalize_inspection" | "finalize_ruling" | "force_split" | "ruling" | "settlement";
 
 export type ChainTxStatus = "confirmed" | "failed" | "pending" | "reverted" | "submitted";
@@ -100,6 +108,7 @@ export interface ChainEvents {
   args: Json;
   block_hash: Buffer;
   block_number: Int8;
+  block_timestamp: Timestamp;
   chain_id: number;
   contract_address: string;
   created_at: Generated<Timestamp>;
@@ -126,6 +135,7 @@ export interface ChainTxs {
   last_error: string | null;
   next_attempt_at: Generated<Timestamp>;
   nonce: Int8 | null;
+  replaced_tx_hashes: Generated<ArrayType<Buffer>>;
   status: Generated<ChainTxStatus>;
   submitted_at: Timestamp | null;
   to_address: string;
