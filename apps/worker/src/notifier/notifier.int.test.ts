@@ -86,12 +86,12 @@ async function insertDeal(sellerId: string, buyerId: string) {
     .executeTakeFirstOrThrow();
 }
 
+/** The user's notifications in the channel enum's order: in_app, then email. */
 async function notificationsOf(userId: string) {
   return db
     .selectFrom('notifications')
     .selectAll()
     .where('user_id', '=', userId)
-    // In the enum's order: in_app, then email.
     .orderBy('channel')
     .execute();
 }
