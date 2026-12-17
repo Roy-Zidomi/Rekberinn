@@ -132,6 +132,14 @@ export function emailAad(userId: string): string {
   return `users.email:${userId}`;
 }
 
+/**
+ * AAD of `shipments.tracking_number_enc`: binds the encrypted tracking number to its deal. The API
+ * that stores it and the oracle that reads it (phase 5) use this one string.
+ */
+export function trackingNumberAad(dealId: string): string {
+  return `shipments.tracking_number:${dealId}`;
+}
+
 /** Lookup key for `users.email_hmac`: HMAC-SHA256 of the trimmed, lowercase email. */
 export function emailHmac(key: Uint8Array, email: string): Buffer {
   return hmacSha256(key, email.trim().toLowerCase());

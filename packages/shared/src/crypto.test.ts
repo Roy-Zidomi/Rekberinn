@@ -14,6 +14,7 @@ import {
   safeEqual,
   sha256,
   trackingHash,
+  trackingNumberAad,
 } from './crypto.js';
 
 // 0x00, 0x01, ..., 0x1f. The expected HMACs below were computed with Python's hmac module.
@@ -133,6 +134,13 @@ describe('HMAC-SHA256', () => {
     expect(emailAad('user-1')).toBe('users.email:user-1');
     expect(decryptString(key, payload, emailAad('user-1'))).toBe('rina@example.com');
     expect(() => decryptString(key, payload, emailAad('user-2'))).toThrow();
+  });
+
+  it('binds an encrypted tracking number to its deal', () => {
+    const payload = encrypt(key, 'JX1234567890', trackingNumberAad('deal-1'));
+    expect(trackingNumberAad('deal-1')).toBe('shipments.tracking_number:deal-1');
+    expect(decryptString(key, payload, trackingNumberAad('deal-1'))).toBe('JX1234567890');
+    expect(() => decryptString(key, payload, trackingNumberAad('deal-2'))).toThrow();
   });
 
   it('computes SHA-256', () => {

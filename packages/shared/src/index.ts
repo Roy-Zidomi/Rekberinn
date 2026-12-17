@@ -1,5 +1,6 @@
 export * from './abi/index.js';
 export * from './constants.js';
+export * from './couriers.js';
 export * from './deal.js';
 export * from './eip712.js';
 export * from './jcs.js';

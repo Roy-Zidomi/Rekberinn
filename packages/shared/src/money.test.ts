@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatRupiah } from './money.js';
+import { formatRupiah, groupRupiahDigits, parseRupiah } from './money.js';
 
 describe('formatRupiah', () => {
   it('formats whole rupiah with dots between thousands', () => {
@@ -28,5 +28,37 @@ describe('formatRupiah', () => {
     for (const bad of ['', '-100', '1.5', '1e6', ' 100', '0x10']) {
       expect(() => formatRupiah(bad), bad).toThrow(RangeError);
     }
+  });
+});
+
+describe('parseRupiah', () => {
+  it('reads typed whole rupiah into base units', () => {
+    expect(parseRupiah('6500000')).toBe(650_000_000n);
+    expect(parseRupiah('6.500.000')).toBe(650_000_000n);
+    expect(parseRupiah('Rp6.500.000')).toBe(650_000_000n);
+    expect(parseRupiah(' rp 10.000 ')).toBe(1_000_000n);
+    expect(parseRupiah('0')).toBe(0n);
+  });
+
+  it('returns null for anything else', () => {
+    for (const bad of ['', 'Rp', '6.500.00', '6,500,000', '10.000,50', '-5000', '1e6', '65OO']) {
+      expect(parseRupiah(bad), bad).toBeNull();
+    }
+  });
+
+  it('round-trips with formatRupiah', () => {
+    const units = parseRupiah('1.234.567');
+    expect(units).toBe(123_456_700n);
+    expect(formatRupiah(units ?? 0n)).toBe('Rp1.234.567');
+  });
+});
+
+describe('groupRupiahDigits', () => {
+  it('groups the digits a person typed', () => {
+    expect(groupRupiahDigits('6500000')).toBe('6.500.000');
+    expect(groupRupiahDigits('6.5000.00')).toBe('6.500.000');
+    expect(groupRupiahDigits('Rp 012a34')).toBe('1.234');
+    expect(groupRupiahDigits('abc')).toBe('');
+    expect(groupRupiahDigits('000')).toBe('0');
   });
 });

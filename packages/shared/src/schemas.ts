@@ -5,6 +5,7 @@
 import type { Address, Hex } from 'viem';
 import { z } from 'zod';
 
+import { COURIER_CODES, TRACKING_NUMBER_PATTERN } from './couriers.js';
 import {
   DEAL_AMOUNT_MAX,
   DEAL_AMOUNT_MIN,
@@ -121,3 +122,19 @@ export type AddDealPhotoInput = z.output<typeof addDealPhotoSchema>;
 export const offerSignatureSchema = z.strictObject({ signature: signatureSchema });
 
 export type OfferSignatureRequest = z.input<typeof offerSignatureSchema>;
+
+/**
+ * A tracking number (resi) the seller registers before sending `markShipped`. It is kept upper
+ * case, as `trackingHash` reads it, so ` jx-123 ` and `JX-123` are the same parcel.
+ */
+export const registerShipmentSchema = z.strictObject({
+  courierCode: z.enum(COURIER_CODES),
+  trackingNumber: z
+    .string()
+    .trim()
+    .regex(TRACKING_NUMBER_PATTERN, 'Expected 6 to 40 letters, digits or hyphens')
+    .transform((value) => value.toUpperCase()),
+});
+
+export type RegisterShipmentRequest = z.input<typeof registerShipmentSchema>;
+export type RegisterShipmentInput = z.output<typeof registerShipmentSchema>;

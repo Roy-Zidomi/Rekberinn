@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { courierName } from './couriers.js';
 import { DEAL_AMOUNT_MAX, DEAL_AMOUNT_MIN, DEAL_TIME_PARAMS, dealTimeParams } from './deal.js';
 import {
   addDealPhotoSchema,
@@ -7,6 +8,7 @@ import {
   baseUnitsSchema,
   createDealRequestSchema,
   createDealSchema,
+  registerShipmentSchema,
   signatureSchema,
 } from './schemas.js';
 
@@ -141,5 +143,27 @@ describe('addDealPhotoSchema', () => {
       addDealPhotoSchema.safeParse({ ...photo, sizeBytes: 10 * 1024 * 1024 + 1 }).success,
     ).toBe(false);
     expect(addDealPhotoSchema.safeParse({ ...photo, position: 10 }).success).toBe(false);
+  });
+});
+
+describe('registerShipmentSchema', () => {
+  it('trims and upper-cases the tracking number of a known courier', () => {
+    expect(
+      registerShipmentSchema.parse({ courierCode: 'jne', trackingNumber: '  demo-ok-1234 ' }),
+    ).toEqual({ courierCode: 'jne', trackingNumber: 'DEMO-OK-1234' });
+    expect(courierName('jnt')).toBe('J&T Express');
+    expect(courierName('kilat')).toBe('kilat');
+  });
+
+  it('refuses unknown couriers and malformed tracking numbers', () => {
+    const valid = { courierCode: 'sicepat', trackingNumber: '004123456789' };
+    expect(registerShipmentSchema.safeParse(valid).success).toBe(true);
+    for (const trackingNumber of ['12345', '-12345678', 'JX 123456', 'JX_123456', 'A'.repeat(41)]) {
+      expect(registerShipmentSchema.safeParse({ ...valid, trackingNumber }).success).toBe(false);
+    }
+    expect(registerShipmentSchema.safeParse({ ...valid, courierCode: 'kilat' }).success).toBe(
+      false,
+    );
+    expect(registerShipmentSchema.safeParse({ ...valid, note: 'x' }).success).toBe(false);
   });
 });
