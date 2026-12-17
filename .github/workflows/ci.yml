@@ -42,8 +42,42 @@ jobs:
       - name: Test
         run: forge test -vvv
 
+      # Test plan in docs/03-DESAIN-KONTRAK.md: at least 95% of RekberinEscrow lines covered.
+      - name: Coverage
+        run: |
+          set -o pipefail
+          forge coverage --report summary --no-match-coverage '(test|script)/' | tee coverage.txt
+          awk -F'|' '
+            $2 ~ /src\/RekberinEscrow\.sol/ {
+              found = 1; split($3, pct, "%"); gsub(/ /, "", pct[1])
+              if (pct[1] + 0 < 95) { print "RekberinEscrow line coverage " pct[1] "% is below 95%"; exit 1 }
+            }
+            END { if (!found) { print "RekberinEscrow is missing from the coverage report"; exit 1 } }
+          ' coverage.txt
+
       - name: ABI is up to date
         run: node ../packages/shared/scripts/export-abi.mjs --check
+
+  slither:
+    name: Contracts (Slither)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.1
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      # Accepted findings and their reasons: docs/adr/012-temuan-slither-yang-diterima.md.
+      - name: Slither
+        run: uvx --from slither-analyzer==0.11.6 slither . --fail-medium
 
   typescript:
     name: TypeScript (lint, typecheck, test)
