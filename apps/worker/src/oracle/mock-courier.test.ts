@@ -22,7 +22,8 @@ describe('MockCourierProvider', () => {
 
     const first = await courier.track('jne', 'DEMO-OK-12345');
     expect(first.status).toBe('in_transit');
-    expect(first.createdAt).toEqual(START);
+    expect(first.createdAt).toBeUndefined();
+    expect(first.destinationCity).toBeUndefined();
     expect(first.events.map((event) => event.description)).toEqual([
       'Paket diterima di gerai pengirim',
     ]);

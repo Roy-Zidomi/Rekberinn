@@ -4,7 +4,9 @@
  * never arrives, and `DEMO-INVALID-…` is rejected at once. It knows no other number.
  *
  * The first time it sees a number is kept in memory, so a restarted worker starts that parcel's
- * journey again. That is fine for demo parcels, and it needs no storage of its own.
+ * journey again. That is fine for demo parcels, and it needs no storage of its own. It does not
+ * say when the waybill was made or where it goes, so the oracle's age and city checks skip it:
+ * its first event is the oracle's first question, which comes after the funding anyway.
  */
 import type { CourierCode } from '@rekberin/shared';
 
@@ -67,8 +69,8 @@ export class MockCourierProvider implements CourierProvider {
     if (!lost && elapsed >= this.deliverAfterMs) {
       const deliveredAt = stepAt(1);
       events.push({ occurredAt: deliveredAt, description: DELIVERED });
-      return Promise.resolve({ status: 'delivered', createdAt: since, deliveredAt, events });
+      return Promise.resolve({ status: 'delivered', deliveredAt, events });
     }
-    return Promise.resolve({ status: 'in_transit', createdAt: since, events });
+    return Promise.resolve({ status: 'in_transit', events });
   }
 }
