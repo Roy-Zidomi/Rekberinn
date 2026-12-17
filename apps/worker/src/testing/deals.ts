@@ -1,17 +1,19 @@
 /**
- * Deals for chain tests: an offer signed by a fresh seller and stored as the API stores it, and
- * the buyer's faucet, approve and fund calls. The offer expiry follows the chain's clock, which
- * tests move forward with `evm_increaseTime`.
+ * Deals for chain tests: an offer signed by a fresh seller and stored as the API stores it, the
+ * buyer's faucet, approve and fund calls, the seller's shipment and the oracle's attestation. The
+ * offer expiry follows the chain's clock, which tests move forward with `evm_increaseTime`.
  */
 import { randomBytes, randomInt } from 'node:crypto';
 
-import { hexToBytes, type Db } from '@rekberin/db';
+import { hexToBytes, type Db, type JsonObject } from '@rekberin/db';
 import {
   computeDealId,
+  DELIVERY_STATUS,
   mockIdrAbi,
   rekberinDomain,
   rekberinEscrowAbi,
   rekberinTypedData,
+  type DeliveryAttestationMessage,
   type OfferMessage,
 } from '@rekberin/shared';
 import { toHex, zeroAddress, type Hex } from 'viem';
@@ -137,4 +139,70 @@ export async function fundDeal(
   });
   const { blockNumber } = await chain.confirm(txHash);
   return { txHash, blockNumber };
+}
+
+/** Marks the deal shipped by its seller with a new tracking hash, and returns that hash. */
+export async function shipDeal(chain: TestChain, deal: SignedDeal): Promise<Hex> {
+  const trackingHash = toHex(randomBytes(32));
+  await chain.confirm(
+    await deal.seller.wallet.writeContract({
+      address: chain.escrow,
+      abi: rekberinEscrowAbi,
+      functionName: 'markShipped',
+      args: [deal.onchainDealId, trackingHash],
+    }),
+  );
+  return trackingHash;
+}
+
+export interface SignedAttestation {
+  message: DeliveryAttestationMessage;
+  signature: Hex;
+  /** The arguments of a `delivery_attestation` row in `chain_txs`. */
+  args: JsonObject;
+}
+
+/** A delivery attestation for `deal`, signed by the test oracle and valid for an hour. */
+export async function signAttestation(
+  chain: TestChain,
+  deal: SignedDeal,
+  trackingHash: Hex,
+  status: number = DELIVERY_STATUS.delivered,
+): Promise<SignedAttestation> {
+  const now = await chain.now();
+  const message: DeliveryAttestationMessage = {
+    dealId: deal.onchainDealId,
+    trackingHash,
+    status,
+    observedAt: now,
+    deadline: now + 3_600n,
+  };
+  const signature = await chain.oracle.wallet.signTypedData(
+    rekberinTypedData(rekberinDomain(31_337, chain.escrow), 'DeliveryAttestation', message),
+  );
+  const args: JsonObject = {
+    a: {
+      dealId: message.dealId,
+      trackingHash,
+      status,
+      observedAt: String(message.observedAt),
+      deadline: String(message.deadline),
+    },
+    oracleSig: signature,
+  };
+  return { message, signature, args };
+}
+
+/** Ships the deal and has the oracle submit a delivered attestation itself. */
+export async function deliverDeal(chain: TestChain, deal: SignedDeal): Promise<void> {
+  const trackingHash = await shipDeal(chain, deal);
+  const { message, signature } = await signAttestation(chain, deal, trackingHash);
+  await chain.confirm(
+    await chain.oracle.wallet.writeContract({
+      address: chain.escrow,
+      abi: rekberinEscrowAbi,
+      functionName: 'submitDeliveryAttestation',
+      args: [message, signature],
+    }),
+  );
 }
