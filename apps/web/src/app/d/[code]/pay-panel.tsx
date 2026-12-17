@@ -7,20 +7,21 @@ import type { Address } from 'viem';
 import { useBalance, useConfig, useReadContract } from 'wagmi';
 
 import { Deadline } from '@/components/deadline';
+import { FaucetButton } from '@/components/faucet-button';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import type { PublicDealView } from '@/lib/api-schemas';
 import { config } from '@/lib/config';
 import { errorMessage } from '@/lib/errors';
-import { approveMidr, claimFaucet, escrow, fundDeal, midr } from '@/lib/escrow';
-import { formatBps, formatDateTime, fromUnix, shortAddress } from '@/lib/format';
+import { approveMidr, escrow, fundDeal, midr } from '@/lib/escrow';
+import { formatBps, shortAddress } from '@/lib/format';
 import { targetChain } from '@/lib/wagmi';
 
 import { Facts, PanelText, Step } from './panel';
 
-type Stage = 'idle' | 'faucet' | 'approve' | 'fund';
+type Stage = 'idle' | 'approve' | 'fund';
 
-/** The buyer pays the signed offer: test mIDR from the faucet if needed, approve, then fund. */
+/** The buyer pays the signed offer: test mIDR from the faucet if needed, then approve and fund. */
 export function PayPanel({
   view,
   account,
@@ -47,22 +48,6 @@ export function PayPanel({
     args: [account, config.escrowAddress],
   });
   const fee = useReadContract({ ...escrow, functionName: 'feeBps' });
-  const faucetAmount = useReadContract({
-    ...midr,
-    functionName: 'FAUCET_AMOUNT',
-    query: { enabled: config.demoMode },
-  });
-  const faucetCooldown = useReadContract({
-    ...midr,
-    functionName: 'FAUCET_COOLDOWN',
-    query: { enabled: config.demoMode },
-  });
-  const lastFaucet = useReadContract({
-    ...midr,
-    functionName: 'lastFaucetAt',
-    args: [account],
-    query: { enabled: config.demoMode },
-  });
   const gas = useBalance({ address: account });
 
   const [stage, setStage] = useState<Stage>('idle');
@@ -88,11 +73,6 @@ export function PayPanel({
 
   const enough = balance.data !== undefined && balance.data >= amount;
   const approved = allowance.data !== undefined && allowance.data >= amount;
-  const faucetAt =
-    lastFaucet.data !== undefined && faucetCooldown.data !== undefined && lastFaucet.data > 0n
-      ? Number(lastFaucet.data + faucetCooldown.data)
-      : 0;
-  const faucetReady = chainNow === null || chainNow >= faucetAt;
   const busy = stage !== 'idle';
 
   async function run(next: Stage, work: () => Promise<unknown>) {
@@ -148,20 +128,7 @@ export function PayPanel({
             Saldo mIDR kamu kurang {formatRupiah(amount - balance.data)}.
             {config.demoMode ? ' Ambil mIDR uji dari faucet, gratis sekali sehari.' : null}
           </Notice>
-          {config.demoMode ? (
-            <Button
-              variant="secondary"
-              pending={stage === 'faucet'}
-              disabled={!faucetReady || busy}
-              onClick={() => {
-                void run('faucet', () => claimFaucet(wagmiConfig, account));
-              }}
-            >
-              {faucetReady
-                ? `Ambil ${faucetAmount.data === undefined ? 'mIDR uji' : formatRupiah(faucetAmount.data)} dari faucet`
-                : `Faucet bisa dipakai lagi ${formatDateTime(fromUnix(faucetAt))}`}
-            </Button>
-          ) : null}
+          <FaucetButton account={account} chainNow={chainNow} disabled={busy} />
         </div>
       ) : null}
 
