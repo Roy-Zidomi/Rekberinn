@@ -16,6 +16,7 @@
   "dependencies": {
     "@rekberin/db": "workspace:*",
     "@rekberin/shared": "workspace:*",
+    "nodemailer": "^10.6.7",
     "pino": "catalog:",
     "viem": "catalog:",
     "zod": "catalog:"
