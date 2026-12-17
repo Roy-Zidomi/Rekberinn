@@ -15,8 +15,17 @@ export function testEnv(overrides: NodeJS.ProcessEnv = {}): Env {
     NODE_ENV: 'test',
     LOG_LEVEL: 'silent',
     DATABASE_URL: 'postgres://rekberin:rekberin@127.0.0.1:1/none',
+    DEMO_MODE: 'true',
     CHAIN_ID: '31337',
     SESSION_SECRET: TEST_SESSION_SECRET,
+    // The addresses a fresh Anvil deployment gets, as in the EIP-712 fixture.
+    ESCROW_ADDRESS: '0xe7f1725e7734ce288f8367e1bb143e90bb3f0512',
+    MIDR_ADDRESS: '0x5fbdb2315678afecb367f032d93f642f64180aa3',
+    // Presigning needs no network; integration tests point these at MinIO.
+    S3_ENDPOINT: 'http://127.0.0.1:1',
+    S3_ACCESS_KEY: 'test',
+    S3_SECRET_KEY: 'test-secret',
+    S3_BUCKET_MEDIA: 'rekberin-test-media',
     ...overrides,
   });
 }

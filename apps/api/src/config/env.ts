@@ -1,3 +1,4 @@
+import { addressSchema } from '@rekberin/shared';
 import { decodeBase64Key, HMAC_MIN_KEY_BYTES, type KeyLength } from '@rekberin/shared/crypto';
 import { z } from 'zod';
 
@@ -20,6 +21,8 @@ function base64Secret(name: string, length: KeyLength) {
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  /** Demo windows (minutes instead of days) and a 1-hour offer validity. */
+  DEMO_MODE: z.stringbool().default(false),
   /** Port 3000 belongs to the web app. */
   API_PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
   /** Origin of the web app: the only origin CORS lets in with credentials, and the SIWE domain. */
@@ -30,6 +33,15 @@ export const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   /** Chain the escrow lives on: 31337 for Anvil, 84532 for Base Sepolia. */
   CHAIN_ID: z.coerce.number().int().positive(),
+  /** The `Offer` domain's verifying contract. */
+  ESCROW_ADDRESS: addressSchema,
+  /** The one token deals are priced in. */
+  MIDR_ADDRESS: addressSchema,
+  /** S3-compatible storage: MinIO locally. Buckets are private; access is by presigned URL. */
+  S3_ENDPOINT: z.url(),
+  S3_ACCESS_KEY: z.string().min(1),
+  S3_SECRET_KEY: z.string().min(1),
+  S3_BUCKET_MEDIA: z.string().min(3).default('rekberin-media'),
   /** Key for the CSRF tokens derived from session ids. */
   SESSION_SECRET: base64Secret('SESSION_SECRET', { minBytes: HMAC_MIN_KEY_BYTES }),
 });
