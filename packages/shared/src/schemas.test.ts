@@ -109,18 +109,20 @@ describe('createDealSchema', () => {
 });
 
 describe('deal time parameters', () => {
-  it('match the PRD defaults and the bounds of contracts/script/Deploy.s.sol', () => {
+  it('match the PRD values and the bounds of contracts/script/Deploy.s.sol', () => {
     expect(DEAL_TIME_PARAMS.demo).toEqual({
       defaultWindows: { ship: 300, delivery: 600, inspection: 300 },
       minWindow: 60,
       maxWindow: 2_592_000,
       offerTtl: 3_600,
+      evidenceWindow: 180,
     });
     expect(DEAL_TIME_PARAMS.production).toEqual({
       defaultWindows: { ship: 259_200, delivery: 1_209_600, inspection: 172_800 },
       minWindow: 3_600,
       maxWindow: 2_592_000,
       offerTtl: 604_800,
+      evidenceWindow: 86_400,
     });
   });
 });

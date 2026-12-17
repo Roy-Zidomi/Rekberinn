@@ -37,6 +37,8 @@ export interface DealTimeParams {
   maxWindow: number;
   /** How long a signed offer can be paid, in seconds; becomes `Offer.expiry`. */
   offerTtl: number;
+  /** How long both parties may upload evidence once a dispute opens, in seconds (off-chain). */
+  evidenceWindow: number;
 }
 
 const MINUTE = 60;
@@ -53,12 +55,14 @@ export const DEAL_TIME_PARAMS = {
     minWindow: MINUTE,
     maxWindow: 30 * DAY,
     offerTtl: HOUR,
+    evidenceWindow: 3 * MINUTE,
   },
   production: {
     defaultWindows: { ship: 3 * DAY, delivery: 14 * DAY, inspection: 2 * DAY },
     minWindow: HOUR,
     maxWindow: 30 * DAY,
     offerTtl: 7 * DAY,
+    evidenceWindow: DAY,
   },
 } as const satisfies Record<'demo' | 'production', DealTimeParams>;
 
