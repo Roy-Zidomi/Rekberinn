@@ -7,7 +7,7 @@ Cara memperbarui: di akhir setiap fase, centang butir yang selesai, isi status d
 | Fase | Status | Tanggal selesai |
 | --- | --- | --- |
 | Fase 0 — Fondasi monorepo | Selesai | 2026-12-17 |
-| Fase 1 — Smart contract | Belum mulai | - |
+| Fase 1 — Smart contract | Selesai | 2026-12-17 |
 | Fase 2 — Database + API inti | Belum mulai | - |
 | Fase 3 — Worker inti | Belum mulai | - |
 | Fase 4 — Web | Belum mulai | - |
@@ -45,23 +45,23 @@ Hasil: `RekberinEscrow`, `MockIDR`, unit/fuzz/invariant test, skrip deploy. Comm
 
 ### Pekerjaan
 
-- [ ] `contracts/src/MockIDR.sol`: ERC20 + ERC20Permit, nama "Mock Rupiah", simbol mIDR, 2 desimal, `faucet()` maksimal 10.000.000 mIDR (1.000.000.000 unit) per alamat per 24 jam
-- [ ] `contracts/src/RekberinEscrow.sol` `is IRekberinEscrow`: setiap fungsi persis sesuai tabel transisi, aturan implementasi, dan NatSpec interface; memakai `RekberinTypes` dan OpenZeppelin (AccessControl, Pausable, EIP712, ReentrancyGuard, SafeERC20, SignatureChecker, ECDSA)
-- [ ] Test: unit per fungsi (jalur sukses, setiap custom error, event), fuzz (`split`, batas waktu tepat di tepi, deadline tanda tangan), invariant INV-1 sampai INV-7 dengan handler multi-aktor, dan fixture `contracts/test/fixtures/eip712.json`
-- [ ] `script/Deploy.s.sol`: deploy `MockIDR` + `RekberinEscrow`, grant role dari env, `setTokenAllowed(mIDR, true)`, tulis `contracts/deployments/{chainId}.json`; dijalankan ke Anvil
-- [ ] Ekspor ABI ke `packages/shared/src/abi/`; `packages/shared/src/eip712.ts` (tipe + domain) dengan test Vitest yang mencocokkan digest dengan fixture
+- [x] `contracts/src/MockIDR.sol`: ERC20 + ERC20Permit, nama "Mock Rupiah", simbol mIDR, 2 desimal, `faucet()` maksimal 10.000.000 mIDR (1.000.000.000 unit) per alamat per 24 jam
+- [x] `contracts/src/RekberinEscrow.sol` `is IRekberinEscrow`: setiap fungsi persis sesuai tabel transisi, aturan implementasi, dan NatSpec interface; memakai `RekberinTypes` dan OpenZeppelin (AccessControl, Pausable, EIP712, ReentrancyGuard, SafeERC20, SignatureChecker, ECDSA)
+- [x] Test: unit per fungsi (jalur sukses, setiap custom error, event), fuzz (`split`, batas waktu tepat di tepi, deadline tanda tangan), invariant INV-1 sampai INV-7 dengan handler multi-aktor, dan fixture `contracts/test/fixtures/eip712.json`
+- [x] `script/Deploy.s.sol`: deploy `MockIDR` + `RekberinEscrow`, grant role dari env, `setTokenAllowed(mIDR, true)`, tulis `contracts/deployments/{chainId}.json`; dijalankan ke Anvil
+- [x] Ekspor ABI ke `packages/shared/src/abi/`; `packages/shared/src/eip712.ts` (tipe + domain) dengan test Vitest yang mencocokkan digest dengan fixture
 
 ### Selesai bila
 
-- [ ] `forge fmt --check` dan `forge build` lolos
-- [ ] `forge test` lolos, dan `FOUNDRY_PROFILE=ci forge test` lolos (invariant 10.000 run)
-- [ ] `forge coverage`: baris `RekberinEscrow` ≥ 95%
-- [ ] `slither .` tanpa temuan high atau medium; setiap false positive dijelaskan di ADR
-- [ ] Deploy ke Anvil berhasil dan file deployments terbentuk
+- [x] `forge fmt --check` dan `forge build` lolos
+- [x] `forge test` lolos, dan `FOUNDRY_PROFILE=ci forge test` lolos (invariant 10.000 run)
+- [x] `forge coverage`: baris `RekberinEscrow` ≥ 95%
+- [x] `slither .` tanpa temuan high atau medium; setiap false positive dijelaskan di ADR
+- [x] Deploy ke Anvil berhasil dan file deployments terbentuk
 
 ### Gate G1
 
-- [ ] Invariant ≥ 10.000 run dan Slither lulus
+- [x] Invariant ≥ 10.000 run dan Slither lulus
 
 ## Fase 2 — Database + API inti (minggu 5–6)
 
